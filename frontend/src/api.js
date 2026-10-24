@@ -110,14 +110,17 @@ export const historyAPI = {
 
 export const appointmentAPI = {
   list: () => api.get('/appointments'),
-  slots: (doctorId, date) => api.get(`/doctors/${doctorId}/slots`, { params: { date } }),
+  slots: (doctorId, date, hospitalId) =>
+    api.get(`/doctors/${doctorId}/slots`, { params: { date, hospital_id: hospitalId || undefined } }),  
   followups: () => api.get('/appointments/followups'),
   book: (data) => api.post('/appointments', data),
   respond: (id, action) => api.post(`/appointments/${id}/respond`, { action }),
   cancel: (id, reason) => api.post(`/appointments/${id}/cancel`, { reason }),
   soon: () => api.get('/appointments/soon'),
   doctorList: () => api.get('/doctor/appointments'),
-  doctorSlots: (date) => api.get('/doctor/slots', { params: { date } }),
+  doctorSlots: (date, notice) => api.get('/doctor/slots', { params: { date, notice } }),
+  acknowledge: (id) => api.post(`/appointments/${id}/acknowledge`),
+  reschedule: (id, note) => api.post(`/appointments/${id}/reschedule`, { note }),
   doctorBook: (data) => api.post('/doctor/appointments', data),
   approve: (id) => api.post(`/doctor/appointments/${id}/approve`),
   decline: (id, note) => api.post(`/doctor/appointments/${id}/decline`, { note }),
@@ -127,6 +130,70 @@ export const appointmentAPI = {
   saveSchedule: (days) => api.put('/doctor/schedule', { days }),
   addTimeOff: (data) => api.post('/doctor/time-off', data),
   removeTimeOff: (id) => api.delete(`/doctor/time-off/${id}`),
+}
+
+export const hospitalAPI = {
+  mine: () => api.get('/doctor/hospitals'),
+  join: (code) => api.post('/doctor/hospitals/join', { code }),
+  createClinic: (data) => api.post('/doctor/hospitals/clinic', data),
+  leave: (id) => api.delete(`/doctor/hospitals/${id}`),
+    settings: () => api.get('/doctor/settings'),
+  saveSettings: (share_location) => api.put('/doctor/settings', { share_location }),
+  setListing: (id, listed) => api.put(`/doctor/hospitals/${id}/listing`, { listed }),
+}
+
+export const helpdeskAPI = {
+  me: () => api.get('/helpdesk/me'),
+  setVisible: (value) => api.put('/helpdesk/hospital', { patient_visible: value }),
+  doctors: () => api.get('/helpdesk/doctors'),
+  respond: (id, action) => api.post(`/helpdesk/doctors/${id}/respond`, { action }),
+  where: (id) => api.get(`/helpdesk/doctors/${id}/where`),
+    lookup: (email) => api.post('/helpdesk/patients/lookup', { email }),
+  patients: () => api.get('/helpdesk/patients'),
+  slots: (memberId, date, urgent) =>
+    api.get(`/helpdesk/doctors/${memberId}/slots`, { params: { date, urgent: urgent ? 1 : undefined } }),
+  book: (data) => api.post('/helpdesk/appointments', data),
+  appointments: (date) => api.get('/helpdesk/appointments', { params: { date: date || undefined } }),
+  cancel: (id, reason) => api.post(`/helpdesk/appointments/${id}/cancel`, { reason }),
+  move: (id, data) => api.post(`/helpdesk/appointments/${id}/move`, data),
+  refer: (patient_id, member_id) => api.post('/helpdesk/referrals', { patient_id, member_id }),
+  waiting: () => api.get('/helpdesk/waiting'),
+  addWaiting: (data) => api.post('/helpdesk/waiting', data),
+  closeWaiting: (id, outcome) => api.post(`/helpdesk/waiting/${id}/close`, { outcome }),
+  saveDetails: (data) => api.put('/helpdesk/hospital/details', data),
+}
+
+
+export const locationAPI = {
+  blocks: () => api.get('/doctor/blocks'),
+  saveBlocks: (blocks) => api.put('/doctor/blocks', { blocks }),
+  turnOff: () => api.delete('/doctor/blocks'),
+  cancelBlock: (data) => api.post('/doctor/blocks/cancel', data),
+  hospitals: (params) => api.get('/hospitals', { params }),  
+  hospitalDoctors: (id, specialization) =>
+    api.get(`/hospitals/${id}/doctors`, { params: { specialization: specialization || undefined } }),
+  doctorLocations: (did) => api.get(`/doctors/${did}/locations`),
+  alternatives: (did, hospitalId) => api.get(`/doctors/${did}/alternatives`, { params: { hospital_id: hospitalId } }),
+}
+
+
+export const careAPI = {
+  invitations: () => api.get('/care/invitations'),
+  respondInvitation: (id, action) => api.post(`/care/invitations/${id}/respond`, { action }),
+  referrals: () => api.get('/referrals'),
+  dismissReferral: (id) => api.post(`/referrals/${id}/dismiss`),
+}
+
+export const authAPI = {
+  verifyEmail: (token) => api.post('/auth/verify-email', { token }),
+  resendVerification: (email) => api.post('/auth/resend-verification', { email }),
+  forgot: (email) => api.post('/auth/forgot', { email }),
+  reset: (token, password) => api.post('/auth/reset', { token, password }),
+  me: () => api.get('/auth/me'),
+  updateProfile: (data) => api.put('/profile', data),
+  deleteRequest: (password, confirm) => api.post('/profile/delete-request', { password, confirm }),
+  changePassword: (current_password, new_password) =>
+    api.post('/auth/password', { current_password, new_password }),
 }
 
 export default api

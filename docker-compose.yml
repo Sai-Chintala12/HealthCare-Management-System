@@ -1,4 +1,9 @@
 services:
+
+  mailhog:
+    image: mailhog/mailhog
+    ports:
+      - "8025:8025"
   db:
     image: postgres:16
     env_file: .env

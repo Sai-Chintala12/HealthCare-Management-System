@@ -62,7 +62,7 @@ def visit_dict(v, viewer=None):
                     and utcnow() - v.created_at < timedelta(hours=EDIT_HOURS))
     return {
         "id": v.id, "visit_date": iso(v.visit_date), **visit_snapshot(v),
-        "doctor_name": v.doctor.user.full_name, "doctor_specialization": v.doctor.specialization,
+        "doctor_name": v.doctor.user.full_name + (" (former doctor)" if v.doctor.user.deleted_at else ""),        
         "created_at": v.created_at.isoformat(),
         "edited_at": v.edited_at.isoformat() if v.edited_at else None,
         "can_edit": editable,

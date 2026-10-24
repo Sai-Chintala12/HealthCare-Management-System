@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, request, jsonify
 from ..extensions import db
 from ..models import WearableDevice, HealthMeasurement, utcnow
-from ..metrics import METRICS
+from ..metrics import METRICS, DEVICE_METRICS
 from ..security import role_required, current_patient
 
 devices_bp = Blueprint("devices", __name__)
@@ -79,7 +79,7 @@ def ingest():
 
     rows = []
     for m in items:
-        if not isinstance(m, dict) or m.get("metric_type") not in METRICS:
+        if not isinstance(m, dict) or m.get("metric_type") not in DEVICE_METRICS:
             return jsonify(error="Unsupported or missing metric_type"), 400
         try:
             value = float(m["value"])

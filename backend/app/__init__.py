@@ -11,10 +11,27 @@ def create_app():
     app.config["APP_TZ"] = os.environ.get("APP_TZ", "America/New_York")
     app.config["UPLOAD_DIR"] = os.environ.get("UPLOAD_DIR", "/data/uploads")
     app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
+    app.config["SMTP_HOST"] = os.environ.get("SMTP_HOST", "mailhog")
+    app.config["SMTP_PORT"] = int(os.environ.get("SMTP_PORT", "1025"))
+    app.config["SMTP_USER"] = os.environ.get("SMTP_USER", "")
+    app.config["SMTP_PASSWORD"] = os.environ.get("SMTP_PASSWORD", "")
+    app.config["MAIL_FROM"] = os.environ.get("MAIL_FROM", "CareConnect <no-reply@careconnect.local>")
+    app.config["APP_URL"] = os.environ.get("APP_URL", "http://localhost:5173")
+    app.config["MAIL_LOG_LINKS"] = os.environ.get("MAIL_LOG_LINKS", "0") == "1"
 
     db.init_app(app)
     jwt.init_app(app)
     cors.init_app(app)
+
+    @jwt.token_in_blocklist_loader
+    def token_revoked(_header, payload):
+        """Tokens issued before a password change, or for a deleted user, stop working."""
+        from .models import User
+        user = db.session.get(User, int(payload["sub"]))
+        if not user or user.deleted_at:
+            return True
+        changed = user.password_changed_at
+        return bool(changed and payload["iat"] < int(changed.timestamp()))
 
     from .routes.auth import auth_bp
     from .routes.care import care_bp
@@ -26,7 +43,13 @@ def create_app():
     from .routes.privacy import privacy_bp
     from .routes.history import history_bp
     from .routes.appointments import appointments_bp
-    
+    from .routes.hospitals import hospitals_bp
+    from .routes.helpdesk import helpdesk_bp
+    from .routes.account import account_bp
+
+    app.register_blueprint(account_bp, url_prefix="/api")
+    app.register_blueprint(helpdesk_bp, url_prefix="/api")
+    app.register_blueprint(hospitals_bp, url_prefix="/api")
     app.register_blueprint(appointments_bp, url_prefix="/api")
     app.register_blueprint(history_bp, url_prefix="/api")
     app.register_blueprint(privacy_bp, url_prefix="/api")

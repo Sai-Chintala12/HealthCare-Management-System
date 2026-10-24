@@ -9,25 +9,40 @@ export const t12 = (t) => {
 export const dayLabel = (iso) =>
   new Date(iso + 'T00:00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
 
-/** Pick a date, then one of that doctor's open slots. Give it a `key` that changes with the doctor. */
-export default function SlotPicker({ fetchSlots, value, onChange }) {
+const sameHospital = (a, b) => (a ?? null) === (b ?? null)
+
+/** Pick a date, then one of the open slots. Give it a `key` that changes with the doctor or location. */
+export default function SlotPicker({ fetchSlots, value, onChange, onInfo }) {
   const [date, setDate] = useState('')
   const [info, setInfo] = useState(null)
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    if (!date) { setInfo(null); return }
+    if (!date) { setInfo(null); onInfo?.(null); return }
     let alive = true
     setLoading(true)
     fetchSlots(date)
-      .then((r) => alive && setInfo(r.data))
-      .catch((e) => alive && setInfo({ slots: [], message: e.response?.data?.error || 'Could not load times' }))
+      .then((r) => { if (alive) { setInfo(r.data); onInfo?.(r.data) } })
+      .catch((e) => {
+        if (!alive) return
+        const failed = { slots: [], message: e.response?.data?.error || 'Could not load times' }
+        setInfo(failed)
+        onInfo?.(failed)
+      })
       .finally(() => alive && setLoading(false))
     return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, fetchSlots])
 
   const changeDate = (e) => { setDate(e.target.value); onChange(null) }
   const open = info?.slots.filter((s) => s.available).length
+
+  const groups = []
+  info?.slots.forEach((s) => {
+    let g = groups.find((x) => sameHospital(x.id, s.hospital_id))
+    if (!g) { g = { id: s.hospital_id, name: s.hospital_name, slots: [] }; groups.push(g) }
+    g.slots.push(s)
+  })
 
   return (
     <div className="space-y-3">
@@ -40,25 +55,32 @@ export default function SlotPicker({ fetchSlots, value, onChange }) {
       {date && (loading ? <p className="text-sm text-slate-400">Loading times…</p>
         : info?.message ? <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">{info.message}. Try another date.</p>
         : info && (
-          <div>
-            <p className="mb-2 text-sm font-medium text-slate-700">
+          <div className="space-y-3">
+            <p className="text-sm font-medium text-slate-700">
               Time {open === 0 && <span className="font-normal text-amber-700">· no free times on this day</span>}
             </p>
-            <div className="flex flex-wrap gap-2">
-              {info.slots.map((s) => {
-                const selected = value?.time === s.time && value?.date === date
-                return (
-                  <button key={s.time} type="button" disabled={!s.available} aria-pressed={selected}
-                    onClick={() => onChange({ date, time: s.time })}
-                    className={`rounded-lg border px-3 py-1.5 text-sm transition ${
-                      selected ? 'border-teal-600 bg-teal-600 text-white'
-                        : s.available ? 'border-slate-300 bg-white text-slate-700 hover:border-teal-500'
-                          : 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300 line-through'}`}>
-                    {t12(s.time)}
-                  </button>
-                )
-              })}
-            </div>
+            {groups.map((g) => (
+              <div key={String(g.id)}>
+                {g.name && <p className="mb-1.5 text-xs font-medium text-slate-500">Location: {g.name}</p>}
+                <div className="flex flex-wrap gap-2">
+                  {g.slots.map((s) => {
+                    const selected = value?.date === date && value?.time === s.time && sameHospital(value?.hospital_id, s.hospital_id)
+                    return (
+                      <button key={`${s.hospital_id}-${s.time}`} type="button" disabled={!s.available} aria-pressed={selected}
+                        title={s.booked_by ? `Booked: ${s.booked_by}` : undefined}
+                        onClick={() => onChange({ date, time: s.time, hospital_id: s.hospital_id })}
+                        className={`rounded-lg border px-3 py-1.5 text-sm transition ${
+                          selected ? 'border-teal-600 bg-teal-600 text-white'
+                            : s.available ? 'border-slate-300 bg-white text-slate-700 hover:border-teal-500'
+                              : 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300'}`}>
+                        <span className={s.available ? '' : 'line-through'}>{t12(s.time)}</span>
+                        {s.booked_by && <span className="block text-[10px] leading-tight text-slate-500">{s.booked_by.split(' ')[0]}</span>}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         ))}
     </div>

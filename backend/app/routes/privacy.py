@@ -1,7 +1,7 @@
 from datetime import timedelta
 from flask import Blueprint, request, jsonify
 from ..extensions import db
-from ..models import CareRelationship, AccessLog, EmergencyAccess, utcnow
+from ..models import CareRelationship, AccessLog, EmergencyAccess, StaffLog, Hospital, utcnow
 from ..security import role_required, current_patient, current_doctor, doctor_can_access
 from ..access import doctor_permissions, emergency_until
 
@@ -39,16 +39,29 @@ def set_permissions(rel_id):
     return jsonify(message="Updated")
 
 
+STAFF_SEEN = {"lookup_patient": "Looked up your contact details", "book": "Booked an appointment for you",
+              "move": "Moved an appointment", "cancel": "Cancelled an appointment",
+              "referral": "Suggested a doctor", "waiting_add": "Added you to the waiting list"}
+
+
 @privacy_bp.get("/privacy/log")
 @role_required("patient")
 def access_log():
-    rows = (AccessLog.query.filter_by(patient_id=current_patient().id)
+    pid = current_patient().id
+    rows = (AccessLog.query.filter_by(patient_id=pid)
             .order_by(AccessLog.created_at.desc()).limit(100).all())
-    return jsonify([{
-        "id": r.id, "doctor_name": r.doctor.user.full_name, "area": r.area,
-        "emergency": r.emergency, "reason": r.reason, "created_at": r.created_at.isoformat(),
-    } for r in rows])
-
+    out = [{"id": r.id, "doctor_name": r.doctor.user.full_name, "actor": f"Dr. {r.doctor.user.full_name}",
+            "area": r.area, "detail": None, "emergency": r.emergency, "reason": r.reason,
+            "created_at": r.created_at.isoformat()} for r in rows]
+    staff = (StaffLog.query.filter(StaffLog.patient_id == pid, StaffLog.action.in_(list(STAFF_SEEN)))
+             .order_by(StaffLog.created_at.desc()).limit(100).all())
+    for r in staff:
+        h = db.session.get(Hospital, r.hospital_id)
+        out.append({"id": f"s{r.id}", "doctor_name": "", "actor": f"Help desk, {h.name if h else 'hospital'}",
+                    "area": "helpdesk", "detail": STAFF_SEEN[r.action], "emergency": False,
+                    "reason": None, "created_at": r.created_at.isoformat()})
+    out.sort(key=lambda x: x["created_at"], reverse=True)
+    return jsonify(out[:100])
 
 @privacy_bp.get("/privacy/alerts")
 @role_required("patient")

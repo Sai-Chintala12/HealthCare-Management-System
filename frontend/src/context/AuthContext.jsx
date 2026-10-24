@@ -11,10 +11,15 @@ export function AuthProvider({ children }) {
     localStorage.setItem('token', data.token)
     localStorage.setItem('user', JSON.stringify(data.user))
     setUser(data.user)
-    return data.user
+    return { ...data.user, deletion_cancelled: !!data.deletion_cancelled }
   }
 
   const register = (payload) => api.post('/auth/register', payload)
+
+  const updateUser = (next) => {
+    localStorage.setItem('user', JSON.stringify(next))
+    setUser(next)
+  }
 
   const logout = () => {
     localStorage.removeItem('token')
@@ -23,7 +28,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout }}>
+    <AuthContext.Provider value={{ user, login, register, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

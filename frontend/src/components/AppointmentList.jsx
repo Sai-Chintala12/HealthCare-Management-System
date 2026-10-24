@@ -18,15 +18,18 @@ function Item({ a, role, onAction, fetchSlots }) {
   const [slot, setSlot] = useState(null)
   const [busy, setBusy] = useState(false)
   const future = new Date(a.start_at) > new Date()
-  const [tone, label] = STATUS[a.status] || ['slate', a.status]
-  const shownLabel = role === 'doctor' && a.status === 'pending' ? 'Needs your answer' : label
+  const live = a.status === 'approved' && future
+  let [tone, label] = STATUS[a.status] || ['slate', a.status]
+  if (role === 'doctor' && a.status === 'pending') label = 'Needs your answer'
+  if (live && a.reschedule_requested) { tone = 'amber'; label = role === 'doctor' ? 'Patient asked to reschedule' : 'Reschedule requested' }
+  else if (live && !a.acknowledged) { tone = 'amber'; label = role === 'patient' ? 'Please acknowledge' : 'Not acknowledged yet' }
   const who = role === 'patient' ? `Dr. ${a.doctor.name}` : a.patient.name
 
   const run = async (kind, payload) => {
     setBusy(true)
     const ok = await onAction(kind, a, payload)
     setBusy(false)
-    if (ok) { setPanel(null); setText(''); setSlot(null) }
+    if (ok) close()
   }
   const close = () => { setPanel(null); setText(''); setSlot(null) }
 
@@ -42,10 +45,13 @@ function Item({ a, role, onAction, fetchSlots }) {
             {role === 'patient' && a.doctor.specialization && <span className="text-slate-400"> · {a.doctor.specialization}</span>}
             {role === 'doctor' && a.patient.phone && <span className="text-slate-400"> · {a.patient.phone}</span>}
           </p>
+          {a.hospital && <p className="text-xs text-slate-500">{a.hospital.name} · {a.hospital.timezone.replace('_', ' ')}</p>}          
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {a.urgent && <Badge tone="red">Urgent</Badge>}
+          {a.emergency_cancel && <Badge tone="red">Emergency</Badge>}
           {a.late_cancel && <Badge tone="amber">Late cancellation</Badge>}
-          <Badge tone={tone}>{shownLabel}</Badge>
+          <Badge tone={tone}>{label}</Badge>
         </div>
       </div>
 
@@ -53,13 +59,29 @@ function Item({ a, role, onAction, fetchSlots }) {
         {a.reason && <p>Reason: {a.reason}</p>}
         {a.episode_title && <p><Badge tone="slate">Follow-up</Badge> <span className="ml-1">{a.episode_title}</span></p>}
         {a.original && a.status === 'proposed' && (
-          <p className="text-amber-700">Originally requested {dayLabel(a.original.date)} at {t12(a.original.time)}</p>
+          <p className="text-amber-700">Originally {dayLabel(a.original.date)} at {t12(a.original.time)}</p>
         )}
         {a.doctor_note && <p className="italic">Doctor's note: "{a.doctor_note}"</p>}
-        {a.status === 'cancelled' && (
-          <p>Cancelled by the {a.cancelled_by}{a.cancel_reason ? `: "${a.cancel_reason}"` : ''}</p>
+        {live && a.reschedule_requested && role === 'doctor' && (
+          <p className="text-amber-700">
+            The patient asked to reschedule{a.reschedule_note ? `: "${a.reschedule_note}"` : '.'} Choose a free time below.
+          </p>
         )}
-        {BOOKED[a.booked_by_role] && <p className="text-xs text-slate-400">{BOOKED[a.booked_by_role]}</p>}
+        {live && a.reschedule_requested && role === 'patient' && (
+          <p className="text-amber-700">You asked to reschedule. The doctor will propose a new time.</p>
+        )}
+        {live && !a.acknowledged && role === 'patient' && (
+          <p className="text-amber-700">Please acknowledge. If this is not confirmed 2 hours before it starts, the time is released.</p>
+        )}
+        {a.status === 'cancelled' && (
+          a.cancelled_by === 'system'
+            ? <p>{a.cancel_reason}</p>
+            : <p>Cancelled by {a.cancelled_by === 'helpdesk' ? 'the help desk' : a.cancelled_by}{a.cancel_reason ? `: "${a.cancel_reason}"` : ''}</p>
+        
+        )}
+        {BOOKED[a.booked_by_role] && (
+          <p className="text-xs text-slate-400">{BOOKED[a.booked_by_role]}{a.booked_by_name ? ` (${a.booked_by_name})` : ''}</p>
+        )}      
       </div>
 
       {panel === null && (
@@ -68,6 +90,12 @@ function Item({ a, role, onAction, fetchSlots }) {
             <Button loading={busy} onClick={() => run('accept')}><Check className="h-4 w-4" /> Accept new time</Button>
             <Button variant="secondary" disabled={busy} onClick={() => run('refuse')}><X className="h-4 w-4" /> Decline</Button>
           </>)}
+          {role === 'patient' && live && !a.acknowledged && (
+            <Button loading={busy} onClick={() => run('acknowledge')}><Check className="h-4 w-4" /> Acknowledge</Button>
+          )}
+          {role === 'patient' && live && !a.reschedule_requested && (
+            <Button variant="secondary" onClick={() => setPanel('reschedule')}><CalendarClock className="h-4 w-4" /> Can't make it</Button>
+          )}
           {role === 'patient' && ['pending', 'approved'].includes(a.status) && future && (
             <Button variant="secondary" onClick={() => setPanel('cancel')}>Cancel appointment</Button>
           )}
@@ -76,7 +104,10 @@ function Item({ a, role, onAction, fetchSlots }) {
             <Button variant="secondary" onClick={() => setPanel('decline')}><X className="h-4 w-4" /> Decline</Button>
             <Button variant="secondary" onClick={() => setPanel('propose')}><CalendarClock className="h-4 w-4" /> Propose another time</Button>
           </>)}
-          {role === 'doctor' && a.status === 'approved' && future && (
+          {role === 'doctor' && live && a.reschedule_requested && (
+            <Button onClick={() => setPanel('propose')}><CalendarClock className="h-4 w-4" /> Find a new time</Button>
+          )}
+          {role === 'doctor' && live && (
             <Button variant="secondary" onClick={() => setPanel('cancel')}>Cancel appointment</Button>
           )}
           {role === 'doctor' && a.status === 'approved' && !future && (
@@ -88,6 +119,18 @@ function Item({ a, role, onAction, fetchSlots }) {
               Write the visit
             </Link>
           )}
+        </div>
+      )}
+
+      {panel === 'reschedule' && (
+        <div className="mt-3 space-y-3 rounded-lg bg-slate-50 p-3">
+          <p className="text-sm text-slate-600">Tell the doctor when would suit you. Your current time stays held until a new one is agreed.</p>
+          <input aria-label="Preferred time" maxLength={300} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder="e.g. Same day in the afternoon, or any day next week" className={field} />
+          <div className="flex gap-2">
+            <Button loading={busy} onClick={() => run('reschedule', { note: text })}>Send request</Button>
+            <Button variant="secondary" onClick={close}>Back</Button>
+          </div>
         </div>
       )}
 
@@ -108,6 +151,7 @@ function Item({ a, role, onAction, fetchSlots }) {
       {panel === 'propose' && (
         <div className="mt-3 space-y-3 rounded-lg bg-slate-50 p-3">
           <SlotPicker fetchSlots={fetchSlots} value={slot} onChange={setSlot} />
+          <p className="text-xs text-slate-400">Greyed times are unavailable. A name under a time shows who holds it.</p>
           <input aria-label="Note" maxLength={300} value={text} onChange={(e) => setText(e.target.value)}
             placeholder="Note to the patient (optional)" className={field} />
           <div className="flex gap-2">
@@ -134,8 +178,9 @@ export default function AppointmentList({ items, role, onAction, fetchSlots }) {
   const now = new Date()
   const future = (a) => new Date(a.start_at) > now
   const needs = (a) => (role === 'doctor'
-    ? (a.status === 'pending' && future(a)) || (a.status === 'approved' && !future(a))
-    : a.status === 'proposed' && future(a))
+    ? ((a.status === 'pending' || (a.status === 'approved' && a.reschedule_requested)) && future(a))
+      || (a.status === 'approved' && !future(a))
+    : (a.status === 'proposed' && future(a)) || (a.status === 'approved' && !a.acknowledged && future(a)))
   const attention = items.filter(needs)
   const upcoming = items.filter((a) => !needs(a) && future(a) && ['pending', 'proposed', 'approved'].includes(a.status))
     .sort((x, y) => new Date(x.start_at) - new Date(y.start_at))

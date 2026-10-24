@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Activity, Calendar, CalendarClock, FileText, Watch, Users, Bot, Settings, LogOut, HeartPulse, BookOpen, ShieldCheck, ShieldAlert, X } from 'lucide-react'
+import { LayoutDashboard, Activity, Calendar, CalendarClock, FileText, Watch, Users, Bot, Settings, LogOut, HeartPulse, BookOpen, ShieldCheck, ShieldAlert, X, Building2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { privacyAPI, appointmentAPI } from '../api'
 
@@ -22,6 +22,12 @@ const NAV = {
     { to: '/doctor/requests', label: 'Requests', icon: FileText },
     { to: '/doctor/appointments', label: 'Appointments', icon: Calendar },
     { to: '/doctor/assistant', label: 'AI Assistant', icon: Bot },
+    { to: '/doctor/hospitals', label: 'Hospitals', icon: Building2 },
+  ],
+    helpdesk: [
+    { to: '/helpdesk', label: 'Doctors', icon: Users, end: true },
+    { to: '/helpdesk/patients', label: 'Patients', icon: FileText },
+    { to: '/helpdesk/appointments', label: 'Appointments', icon: Calendar },
   ],
 }
 
@@ -71,15 +77,18 @@ function AppointmentBanner({ role }) {
     const id = setInterval(load, 60000)
     return () => { alive = false; clearInterval(id) }
   }, [])
-  if (!soon || (!soon.next && !soon.pending)) return null
+  if (!soon || (!soon.next && !soon.pending && !soon.to_acknowledge)) return null
   const n = soon.next
   const who = n ? (role === 'patient' ? `Dr. ${n.doctor.name}` : n.patient.name) : ''
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-teal-200 bg-teal-50 px-6 py-2.5 text-sm text-teal-900">
-      <p className="flex items-center gap-2">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <CalendarClock className="h-4 w-4" />
         {n && <span>Appointment {new Date(n.start_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })} with {who}.</span>}
         {role === 'doctor' && soon.pending > 0 && <span>{soon.pending} request{soon.pending > 1 ? 's' : ''} waiting for your answer.</span>}
+        {role === 'patient' && soon.to_acknowledge > 0 && (
+          <span className="font-medium">{soon.to_acknowledge} appointment{soon.to_acknowledge > 1 ? 's' : ''} to acknowledge.</span>
+        )}
       </p>
       <Link to={`/${role}/appointments`} className="font-medium underline">Open appointments</Link>
     </div>
@@ -89,7 +98,7 @@ function AppointmentBanner({ role }) {
 export default function AppLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const items = NAV[user.role]
+  const items = NAV[user.role] || []
 
   const signOut = () => {
     logout()

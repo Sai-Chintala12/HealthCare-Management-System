@@ -11,7 +11,7 @@ const SWITCHES = [
   { key: 'safety', label: 'Safety information', hint: 'Allergies and current medications' },
 ]
 const AREA = { live: 'Live metrics', sugar: 'Blood sugar history', record: 'Visit record',
-  documents: 'Documents', emergency: 'Emergency access',   history: 'Shared history'}
+  documents: 'Documents', emergency: 'Emergency access',   history: 'Shared history', helpdesk: 'Help desk'}
 
 function Switch({ checked, onChange, label }) {
   return (
@@ -108,7 +108,7 @@ export default function Privacy() {
                 <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
                   <div>
                     <p className="text-sm text-slate-900">
-                      Dr. {r.doctor_name} <span className="text-slate-500">· {AREA[r.area] || r.area}</span>
+                      {r.actor} <span className="text-slate-500">· {r.detail || AREA[r.area] || r.area}</span>                    
                     </p>
                     {r.emergency && r.reason && <p className="mt-1 text-sm text-red-700">Reason given: {r.reason}</p>}
                   </div>

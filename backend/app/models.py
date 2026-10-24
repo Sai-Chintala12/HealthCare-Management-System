@@ -17,7 +17,13 @@ class User(db.Model):
     full_name = db.Column(db.String(120), nullable=False)
     phone = db.Column(db.String(30))
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
-
+    email_verified_at = db.Column(db.DateTime(timezone=True))
+    failed_logins = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    locked_until = db.Column(db.DateTime(timezone=True))
+    password_changed_at = db.Column(db.DateTime(timezone=True))
+    last_mail_at = db.Column(db.DateTime(timezone=True))
+    deleted_at = db.Column(db.DateTime(timezone=True))
+    deletion_requested_at = db.Column(db.DateTime(timezone=True))    
     patient = db.relationship("Patient", backref="user", uselist=False, cascade="all, delete-orphan")
     doctor = db.relationship("Doctor", backref="user", uselist=False, cascade="all, delete-orphan")
 
@@ -76,7 +82,9 @@ class Doctor(db.Model):
     qualifications = db.Column(db.String(255))
     bio = db.Column(db.Text)
     availability = db.Column(db.String(255))
-
+    multi_location = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+    share_location = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
+    
     def to_dict(self):
         return {
             "doctor_id": self.id,
@@ -381,6 +389,14 @@ class Appointment(db.Model):
     booked_by_role = db.Column(db.String(10), nullable=False, default="patient")
     late_cancel = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+    hospital_id = db.Column(db.Integer, db.ForeignKey("hospitals.id"))
+    emergency_cancel = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+    booked_by_name = db.Column(db.String(120))
+    hospital = db.relationship("Hospital")
+    acknowledged_at = db.Column(db.DateTime(timezone=True))
+    urgent = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+    reschedule_requested_at = db.Column(db.DateTime(timezone=True))
+    reschedule_note = db.Column(db.String(300))
 
     patient = db.relationship("Patient")
     doctor = db.relationship("Doctor")
@@ -390,3 +406,120 @@ class Appointment(db.Model):
         db.Index("uq_active_slot", "doctor_id", "start_at", unique=True,
                  postgresql_where=db.text("status IN ('pending','proposed','approved')")),
     )
+
+
+class Hospital(db.Model):
+    __tablename__ = "hospitals"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(150), nullable=False)
+    code = db.Column(db.String(12), unique=True, nullable=False, index=True)
+    address = db.Column(db.String(255))
+    city = db.Column(db.String(80))
+    state = db.Column(db.String(40))
+    phone = db.Column(db.String(30))
+    is_clinic = db.Column(db.Boolean, nullable=False, default=False)      # a doctor's own clinic
+    timezone = db.Column(db.String(40), nullable=False, default="America/New_York", server_default="America/New_York")
+    patient_visible = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
+    owner_doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"))
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+
+
+class HospitalMember(db.Model):
+    """A doctor's membership. Staff of that hospital can see the doctor's work details."""
+    __tablename__ = "hospital_members"
+
+    id = db.Column(db.Integer, primary_key=True)
+    hospital_id = db.Column(db.Integer, db.ForeignKey("hospitals.id"), nullable=False, index=True)
+    doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False, index=True)
+    status = db.Column(db.String(10), nullable=False, default="pending")   # pending | approved | removed
+    requested_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+    responded_at = db.Column(db.DateTime(timezone=True))
+    listed = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
+    hospital = db.relationship("Hospital")
+    doctor = db.relationship("Doctor")
+    __table_args__ = (db.UniqueConstraint("hospital_id", "doctor_id"),)
+
+
+class Staff(db.Model):
+    """Help desk staff. Their user role is 'helpdesk'."""
+    __tablename__ = "staff"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), unique=True, nullable=False)
+    hospital_id = db.Column(db.Integer, db.ForeignKey("hospitals.id"), nullable=False, index=True)
+    is_admin = db.Column(db.Boolean, nullable=False, default=False)
+
+    user = db.relationship("User")
+    hospital = db.relationship("Hospital")
+
+
+class DoctorBlock(db.Model):
+    """A working block for doctors who use several locations. Times are local to the hospital."""
+    __tablename__ = "doctor_blocks"
+
+    id = db.Column(db.Integer, primary_key=True)
+    doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False, index=True)
+    hospital_id = db.Column(db.Integer, db.ForeignKey("hospitals.id"))
+    weekday = db.Column(db.Integer, nullable=False)          # 0 = Monday ... 6 = Sunday
+    start_time = db.Column(db.Time, nullable=False)
+    end_time = db.Column(db.Time, nullable=False)
+
+
+class BlockOverride(db.Model):
+    """One working block cancelled on one date."""
+    __tablename__ = "block_overrides"
+
+    id = db.Column(db.Integer, primary_key=True)
+    doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False, index=True)
+    day = db.Column(db.Date, nullable=False)
+    hospital_id = db.Column(db.Integer, db.ForeignKey("hospitals.id"))
+    emergency = db.Column(db.Boolean, nullable=False, default=False)
+    note = db.Column(db.String(300))
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+
+
+class StaffLog(db.Model):
+    """Everything help desk staff look up, so it can be audited."""
+    __tablename__ = "staff_log"
+
+    id = db.Column(db.Integer, primary_key=True)
+    staff_id = db.Column(db.Integer, db.ForeignKey("staff.id"), nullable=False, index=True)
+    hospital_id = db.Column(db.Integer, db.ForeignKey("hospitals.id"), nullable=False, index=True)
+    action = db.Column(db.String(30), nullable=False)
+    doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"))
+    patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"))
+    detail = db.Column(db.String(200))
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, index=True)
+
+
+class WaitingEntry(db.Model):
+    __tablename__ = "waiting_list"
+
+    id = db.Column(db.Integer, primary_key=True)
+    hospital_id = db.Column(db.Integer, db.ForeignKey("hospitals.id"), nullable=False, index=True)
+    patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
+    doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"))      # empty = any doctor
+    note = db.Column(db.String(200))
+    status = db.Column(db.String(10), nullable=False, default="waiting")   # waiting | booked | left | removed
+    created_by = db.Column(db.Integer, db.ForeignKey("staff.id"))
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, index=True)
+    closed_at = db.Column(db.DateTime(timezone=True))
+
+    patient = db.relationship("Patient")
+    doctor = db.relationship("Doctor")
+
+
+class Referral(db.Model):
+    __tablename__ = "referrals"
+
+    id = db.Column(db.Integer, primary_key=True)
+    hospital_id = db.Column(db.Integer, db.ForeignKey("hospitals.id"), nullable=False)
+    patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
+    doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False)
+    staff_id = db.Column(db.Integer, db.ForeignKey("staff.id"))
+    status = db.Column(db.String(10), nullable=False, default="open")      # open | done
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+
+    doctor = db.relationship("Doctor")
+    hospital = db.relationship("Hospital")

@@ -3,7 +3,9 @@ import { useNavigate, Link } from 'react-router-dom'
 import { User, Stethoscope } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { getErrorMessage } from '../api'
+import { checkPassword } from '../lib/password'
 import AuthShell from '../components/AuthShell'
+import PasswordInput from '../components/PasswordInput'
 import { Button, Field, Select } from '../components/ui'
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
@@ -17,6 +19,7 @@ const initial = {
   role: 'patient', full_name: '', email: '', phone: '', password: '', confirmPassword: '',
   date_of_birth: '', gender: '', blood_group: '',
   specialization: '', license_number: '', location: '', years_of_experience: '', qualifications: '',
+  hospital_code: '',
 }
 
 export default function Register() {
@@ -31,7 +34,8 @@ export default function Register() {
   const submit = async (e) => {
     e.preventDefault()
     setError('')
-    if (form.password.length < 8) return setError('Password must be at least 8 characters.')
+    const { problems } = checkPassword(form.password, { email: form.email, name: form.full_name })
+    if (problems.length) return setError(problems[0] + '.')
     if (form.password !== form.confirmPassword) return setError('Passwords do not match.')
 
     const { confirmPassword, ...payload } = form
@@ -89,6 +93,8 @@ export default function Register() {
             </div>
             <Field id="qualifications" label="Qualifications" placeholder="e.g. MD, Board Certified"
               value={form.qualifications} onChange={set('qualifications')} />
+            <Field id="hospital_code" label="Hospital code (optional)" placeholder="e.g. K7M2-9QXD" maxLength={12}
+              value={form.hospital_code} onChange={set('hospital_code')} />
           </>
         ) : (
           <>
@@ -100,12 +106,12 @@ export default function Register() {
           </>
         )}
 
-        <Field id="password" label="Password" type="password" autoComplete="new-password" placeholder="At least 8 characters"
-          value={form.password} onChange={set('password')} required />
-        <Field id="confirmPassword" label="Confirm password" type="password" autoComplete="new-password"
-          value={form.confirmPassword} onChange={set('confirmPassword')} required />
+        <PasswordInput id="password" label="Password" meter placeholder="At least 10 characters"
+          context={{ email: form.email, name: form.full_name }} value={form.password} onChange={set('password')} />
+        <PasswordInput id="confirmPassword" label="Confirm password" value={form.confirmPassword} onChange={set('confirmPassword')} />
 
         <Button type="submit" loading={loading} className="w-full">Create account</Button>
+        <p className="text-xs text-slate-400">We will email you a link to confirm your address before you can sign in.</p>
       </form>
       <p className="mt-6 text-center text-sm text-slate-500">
         Already registered?{' '}
