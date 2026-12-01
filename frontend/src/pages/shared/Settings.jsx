@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../components/Toast'
 import PasswordInput from '../../components/PasswordInput'
 import { Button, Card, Field, Select, TextArea } from '../../components/ui'
+import NotificationPrefs from '../../components/NotificationPrefs'
 
 const GENDERS = [{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }, { value: 'other', label: 'Other' }]
 const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
@@ -207,10 +208,12 @@ function DeleteCard() {
 }
 
 export default function Settings() {
+  const { user } = useAuth()
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <h1 className="text-xl font-semibold text-slate-900">Settings</h1>
       <ProfileCard />
+      {['patient', 'doctor'].includes(user.role) && <NotificationPrefs />}
       <PasswordCard />
       <DeleteCard />
     </div>

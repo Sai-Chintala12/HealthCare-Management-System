@@ -18,10 +18,12 @@ def create_app():
     app.config["MAIL_FROM"] = os.environ.get("MAIL_FROM", "CareConnect <no-reply@careconnect.local>")
     app.config["APP_URL"] = os.environ.get("APP_URL", "http://localhost:5173")
     app.config["MAIL_LOG_LINKS"] = os.environ.get("MAIL_LOG_LINKS", "0") == "1"
+    app.config["ANTHROPIC_API_KEY"] = os.environ.get("ANTHROPIC_API_KEY", "")
+    app.config["AI_MODEL"] = os.environ.get("AI_MODEL", "claude-sonnet-5-5")
 
     db.init_app(app)
     jwt.init_app(app)
-    cors.init_app(app)
+    cors.init_app(app, origins=[app.config["APP_URL"]])
 
     @jwt.token_in_blocklist_loader
     def token_revoked(_header, payload):
@@ -46,7 +48,14 @@ def create_app():
     from .routes.hospitals import hospitals_bp
     from .routes.helpdesk import helpdesk_bp
     from .routes.account import account_bp
+    from .routes.notifications import notifications_bp
+    from .routes.ai import ai_bp
+    from .routes.dashboard import dashboard_bp
 
+
+    app.register_blueprint(dashboard_bp, url_prefix="/api")
+    app.register_blueprint(ai_bp, url_prefix="/api")
+    app.register_blueprint(notifications_bp, url_prefix="/api")
     app.register_blueprint(account_bp, url_prefix="/api")
     app.register_blueprint(helpdesk_bp, url_prefix="/api")
     app.register_blueprint(hospitals_bp, url_prefix="/api")
@@ -60,6 +69,13 @@ def create_app():
     app.register_blueprint(sugar_bp, url_prefix="/api")
     app.register_blueprint(documents_bp, url_prefix="/api")
     app.register_blueprint(record_bp, url_prefix="/api")
+
+    @app.after_request
+    def send_queued_mail(resp):
+        """Emails are sent only when the request succeeded."""
+        from .notify import deliver_pending, discard_pending
+        (deliver_pending if resp.status_code < 400 else discard_pending)()
+        return resp
 
     @app.errorhandler(413)
     def too_large(_):

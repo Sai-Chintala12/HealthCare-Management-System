@@ -58,6 +58,7 @@ class Patient(db.Model):
     blood_group = db.Column(db.String(5))
     height_cm = db.Column(db.Float)
     weight_kg = db.Column(db.Float)
+    allow_ai = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
 
     def to_dict(self):
         return {
@@ -523,3 +524,39 @@ class Referral(db.Model):
 
     doctor = db.relationship("Doctor")
     hospital = db.relationship("Hospital")
+
+
+class Notification(db.Model):
+    __tablename__ = "notifications"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    kind = db.Column(db.String(15), nullable=False)       # appointment | reminder | request | access | share
+    title = db.Column(db.String(150), nullable=False)
+    body = db.Column(db.String(400))
+    link = db.Column(db.String(200))
+    ref = db.Column(db.String(80))                        # stops the same reminder being created twice
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, index=True)
+    read_at = db.Column(db.DateTime(timezone=True))
+    __table_args__ = (db.UniqueConstraint("user_id", "ref"),)
+
+
+class NotificationPref(db.Model):
+    __tablename__ = "notification_prefs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    kind = db.Column(db.String(15), nullable=False)
+    email = db.Column(db.Boolean, nullable=False)
+    __table_args__ = (db.UniqueConstraint("user_id", "kind"),)
+
+class AiMessage(db.Model):
+    __tablename__ = "ai_messages"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
+    role = db.Column(db.String(10), nullable=False)        # user | assistant
+    content = db.Column(db.Text, nullable=False)
+    mode = db.Column(db.String(8))                         # live | demo | safety
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow)

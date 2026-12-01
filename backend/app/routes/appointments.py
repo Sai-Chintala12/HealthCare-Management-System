@@ -6,7 +6,8 @@ from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError
 from ..extensions import db
 from ..models import (Appointment, DoctorSchedule, TimeOff, Episode, Doctor, Hospital, HospitalMember,
-                      DoctorBlock, BlockOverride, utcnow)
+                      DoctorBlock, BlockOverride, Patient, Notification, utcnow)
+from ..notify import notify, deliver_pending
 from ..security import role_required, current_patient, current_doctor, doctor_can_access
 
 appointments_bp = Blueprint("appointments", __name__)
@@ -50,6 +51,23 @@ def zone(hid):
 def clip(value, n):
     return (value or "").strip()[:n]
 
+def local_text(dt, hid):
+    return dt.astimezone(zone(hid)).strftime("%a %b %d, %-I:%M %p")
+
+
+def when_text(a):
+    return local_text(a.start_at, a.hospital_id)
+
+
+def tell(a, who, title, extra=None):
+    """Notify the 'patient' or the 'doctor' of an existing appointment. Bodies hold no free text."""
+    with db.session.no_autoflush:
+        if who == "patient":
+            uid, other = a.patient.user_id, f"Dr. {a.doctor.user.full_name}"
+        else:
+            uid, other = a.doctor.user_id, a.patient.user.full_name
+        body = f"{when_text(a)} with {other}." + (f" {extra}" if extra else "")
+        notify(uid, "appointment", title, body, f"/{who}/appointments")
 
 def local_dt(day, t, z):
     return datetime.combine(day, t, tzinfo=z)
@@ -146,14 +164,37 @@ def release_unsettled():
     """Anything both sides have not agreed to by 2 hours before the start is released,
     so the time can go to a walk-in or a last-minute booking."""
     now = utcnow()
-    changed = (Appointment.query
-               .filter(Appointment.start_at > now, Appointment.start_at <= now + RELEASE_WINDOW,
-                       or_(Appointment.status.in_(("pending", "proposed")),
-                           and_(Appointment.status == "approved", Appointment.acknowledged_at.is_(None))))
-               .update({"status": "cancelled", "cancelled_by": "system", "cancel_reason": RELEASE_TEXT,
-                        "reschedule_requested_at": None}, synchronize_session=False))
-    if changed:
+    rows = (Appointment.query
+            .filter(Appointment.start_at > now, Appointment.start_at <= now + RELEASE_WINDOW,
+                    or_(Appointment.status.in_(("pending", "proposed")),
+                        and_(Appointment.status == "approved", Appointment.acknowledged_at.is_(None))))
+            .all())
+    for a in rows:
+        a.status, a.cancelled_by, a.cancel_reason = "cancelled", "system", RELEASE_TEXT
+        a.reschedule_requested_at = None
+        tell(a, "patient", "Appointment time released", "It was not confirmed by both sides in time.")
+        tell(a, "doctor", "Appointment time released", "It was not confirmed by both sides in time.")
+    if rows:
         db.session.commit()
+        deliver_pending()
+
+
+def create_reminders():
+    """One reminder per person for every confirmed appointment in the next 24 hours.
+    Returns how many were created. The caller commits."""
+    now, made = utcnow(), 0
+    rows = (Appointment.query.filter(Appointment.status == "approved", Appointment.start_at > now,
+                                     Appointment.start_at <= now + timedelta(hours=24)).all())
+    for a in rows:
+        key = f"rem:{a.id}:{int(a.start_at.timestamp())}"      # a moved appointment gets a new reminder
+        for uid, other, link in ((a.patient.user_id, f"Dr. {a.doctor.user.full_name}", "/patient/appointments"),
+                                 (a.doctor.user_id, a.patient.user.full_name, "/doctor/appointments")):
+            if Notification.query.filter_by(user_id=uid, ref=key).first():
+                continue
+            notify(uid, "reminder", "Appointment reminder", f"{when_text(a)} with {other}.", link, ref=key)
+            made += 1
+
+    return made
 
 
 def schedule_for(did):
@@ -283,7 +324,7 @@ def appt_dict(a, role):
         "reason": a.reason, "doctor_note": a.doctor_note, "cancel_reason": a.cancel_reason,
         "cancelled_by": a.cancelled_by, "booked_by_role": a.booked_by_role, "late_cancel": a.late_cancel,
         "emergency_cancel": a.emergency_cancel,
-        "booked_by_name": a.booked_by_name,        
+        "booked_by_name": a.booked_by_name,
         "acknowledged": a.acknowledged_at is not None, "urgent": a.urgent,
         "reschedule_requested": a.reschedule_requested_at is not None,
         "reschedule_note": a.reschedule_note,
@@ -384,6 +425,9 @@ def book():
     if patient_busy(p.id, when):
         return jsonify(error="You already have an appointment at that time"), 409
 
+    notify(db.session.get(Doctor, did).user_id, "appointment", "New appointment request",
+           f"{p.user.full_name} asked for {local_text(when, hid)}.", "/doctor/appointments")
+
     db.session.add(Appointment(patient_id=p.id, doctor_id=did, hospital_id=hid, start_at=when, reason=reason,
                                episode_id=ep.id if ep else None, booked_by_role="patient",
                                acknowledged_at=utcnow()))
@@ -406,6 +450,9 @@ def respond(aid):
         a.status, a.cancelled_by, a.cancel_reason = "cancelled", "patient", "Declined the proposed time"
     else:
         return jsonify(error="Choose accept or decline"), 400
+
+    tell(a, "doctor", "Proposed time accepted" if action == "accept" else "Proposed time declined")
+
     db.session.commit()
     return jsonify(message="Updated")
 
@@ -436,6 +483,9 @@ def request_reschedule(aid):
     a.reschedule_note = clip((request.get_json(silent=True) or {}).get("note"), 300) or None
     if not a.acknowledged_at:   # they have seen it, so it must not be released while the doctor answers
         a.acknowledged_at = utcnow()
+
+    tell(a, "doctor", "Patient asked to reschedule", "Open it to choose a new time.")
+
     db.session.commit()
     return jsonify(message="Request sent")
 
@@ -461,6 +511,7 @@ def cancel(aid):
     a.status, a.cancelled_by = "cancelled", role
     a.cancel_reason = clip((request.get_json(silent=True) or {}).get("reason"), 300) or None
     a.reschedule_requested_at = None
+    tell(a, "doctor" if role == "patient" else "patient", "Appointment cancelled")
     db.session.commit()
     return jsonify(message="Appointment cancelled")
 
@@ -513,6 +564,11 @@ def doctor_book():
         return jsonify(error=msg), 400
     if patient_busy(pid, when):
         return jsonify(error="The patient already has an appointment at that time"), 409
+
+    notify(db.session.get(Patient, pid).user_id, "appointment",
+           "An urgent appointment was booked for you" if urgent else "Please acknowledge your appointment",
+           f"Dr. {doctor.user.full_name} booked {local_text(when, hid)}.", "/patient/appointments")
+
     db.session.add(Appointment(
         patient_id=pid, doctor_id=doctor.id, hospital_id=hid, start_at=when, status="approved",
         reason=clip(d.get("reason"), 300) or None, booked_by_role="doctor", urgent=urgent,
@@ -529,6 +585,8 @@ def approve(aid):
     if not a or a.status != "pending" or a.start_at < utcnow():
         return jsonify(error="Appointment not found"), 404
     a.status = "approved"
+
+    tell(a, "patient", "Appointment confirmed")
     db.session.commit()
     return jsonify(message="Approved")
 
@@ -542,6 +600,7 @@ def decline(aid):
         return jsonify(error="Appointment not found"), 404
     a.status = "declined"
     a.doctor_note = clip((request.get_json(silent=True) or {}).get("note"), 300) or None
+    tell(a, "patient", "Appointment declined")
     db.session.commit()
     return jsonify(message="Declined")
 
@@ -572,6 +631,7 @@ def propose(aid):
     a.original_start_at, a.start_at, a.status, a.hospital_id = a.start_at, when, "proposed", hid
     a.reschedule_requested_at = a.reschedule_note = None
     a.doctor_note = clip(d.get("note"), 300) or None
+    tell(a, "patient", "A new time was proposed", "Please accept or decline it.")
     bad = save()
     return bad or jsonify(message="New time sent to the patient")
 
@@ -778,6 +838,7 @@ def cancel_block():
     for a in rows:
         a.status, a.cancelled_by, a.cancel_reason = "cancelled", "doctor", reason
         a.emergency_cancel, a.reschedule_requested_at = emergency, None
+        tell(a, "patient", "Your appointment was cancelled", "The doctor's session was cancelled.")
     db.session.commit()
     return jsonify(message=f"Session cancelled. {len(rows)} appointment(s) were cancelled.", cancelled=len(rows))
 

@@ -8,7 +8,8 @@ from ..security import role_required, current_patient
 from ..codes import pretty
 from .appointments import (blocks_on, zone, local_dt, approved_hospital_ids, SLOT, slots_for, slot_error,
                            patient_busy, save, appt_dict, clip, parse_when, release_unsettled,
-                           ACTIVE, MIN_NOTICE, LATE_CANCEL)
+                           ACTIVE, MIN_NOTICE, LATE_CANCEL, tell)
+from ..notify import notify, patient_uid, doctor_uid
 
 helpdesk_bp = Blueprint("helpdesk", __name__)
 
@@ -162,6 +163,9 @@ def respond(mid):
         m.status = "removed"
     else:
         return jsonify(error="That action is not possible right now"), 400
+    if action in ("approve", "decline"):
+        notify(m.doctor.user_id, "request", f"{s.hospital.name} {'approved' if action == 'approve' else 'declined'} your request",
+               None, "/doctor/hospitals")
     m.responded_at = utcnow()
     log(s, f"doctor_{action}", doctor_id=m.doctor_id)
     db.session.commit()
@@ -315,6 +319,12 @@ def book():
     if patient_busy(pid, when):
         return jsonify(error="The patient already has an appointment at that time"), 409
 
+    when_txt = when.astimezone(zone(s.hospital_id)).strftime("%a %b %d, %-I:%M %p")
+    notify(patient.user_id, "appointment", "An appointment was booked for you",
+           f"{when_txt} with Dr. {m.doctor.user.full_name} at {s.hospital.name}.", "/patient/appointments")
+    notify(m.doctor.user_id, "appointment", "The help desk booked a patient",
+           f"{when_txt} with {patient.user.full_name}.", "/doctor/appointments")
+
     db.session.add(Appointment(
         patient_id=pid, doctor_id=m.doctor_id, hospital_id=s.hospital_id, start_at=when, status="approved",
         reason=clip(d.get("reason"), 300) or None, booked_by_role="helpdesk",
@@ -334,10 +344,14 @@ def book():
 
     for w in WaitingEntry.query.filter_by(hospital_id=s.hospital_id, patient_id=pid, status="waiting"):
         w.status, w.closed_at = "booked", utcnow()
+    if invited:
+        notify(patient.user_id, "request", "Invitation to connect with a doctor",
+               f"{s.hospital.name} booked you with Dr. {m.doctor.user.full_name}. Confirm to share your health information.",
+               "/patient/doctors")
     log(s, "book", doctor_id=m.doctor_id, patient_id=pid, detail="urgent" if urgent else None)
     bad = save()
-    return bad or (jsonify(message="Appointment booked",
-                           invited=invited), 201)
+
+    return bad or (jsonify(message="Appointment booked", invited=invited), 201)
 
 
 def staff_appt(a, members):
@@ -391,6 +405,8 @@ def cancel(aid):
     a.status, a.cancelled_by = "cancelled", "helpdesk"
     a.cancel_reason = clip((request.get_json(silent=True) or {}).get("reason"), 300) or None
     a.reschedule_requested_at = None
+    tell(a, "patient", "Your appointment was cancelled by the hospital")
+    tell(a, "doctor", "An appointment was cancelled by the help desk")
     log(s, "cancel", doctor_id=a.doctor_id, patient_id=a.patient_id)
     db.session.commit()
     return jsonify(message="Appointment cancelled")
@@ -420,6 +436,8 @@ def move(aid):
         return jsonify(error="The patient already has an appointment at that time"), 409
     a.original_start_at, a.start_at, a.status = a.start_at, when, "approved"
     a.acknowledged_at, a.reschedule_requested_at, a.reschedule_note = utcnow(), None, None   # agreed by phone
+    tell(a, "patient", "Your appointment was moved by the hospital")
+    tell(a, "doctor", "An appointment was moved by the help desk")
     log(s, "move", doctor_id=a.doctor_id, patient_id=a.patient_id)
     bad = save()
     return bad or jsonify(message="Appointment moved")
@@ -442,6 +460,8 @@ def refer():
         return jsonify(error="Look the patient up by email first"), 403
     if Referral.query.filter_by(patient_id=pid, doctor_id=m.doctor_id, status="open").first():
         return jsonify(error="That doctor was already suggested to this patient"), 409
+    notify(patient_uid(pid), "request", "A doctor was suggested to you",
+           f"{s.hospital.name} suggested Dr. {m.doctor.user.full_name}.", "/patient/doctors")
     db.session.add(Referral(hospital_id=s.hospital_id, patient_id=pid, doctor_id=m.doctor_id, staff_id=s.id))
     log(s, "referral", doctor_id=m.doctor_id, patient_id=pid)
     db.session.commit()

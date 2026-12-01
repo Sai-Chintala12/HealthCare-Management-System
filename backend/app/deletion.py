@@ -5,10 +5,11 @@ from datetime import timedelta
 from flask import current_app
 from werkzeug.security import generate_password_hash
 from .extensions import db
-from .models import (Appointment, HealthMeasurement, WearableDevice, MedicalDocument, PatientEntry,
-                     HistoryRequest, HistoryGrant, Referral, WaitingEntry, CareRelationship,
-                     HospitalMember, Hospital, DoctorSchedule, DoctorBlock, TimeOff, BlockOverride,
-                     DocumentShare, User, utcnow)
+from .models import (AiMessage, Notification, Appointment, HealthMeasurement, NotificationPref,
+                     WearableDevice, MedicalDocument, PatientEntry, HistoryRequest, HistoryGrant,
+                     Referral, WaitingEntry, CareRelationship, HospitalMember, Hospital,
+                     DoctorSchedule, DoctorBlock, TimeOff, BlockOverride, DocumentShare, User, utcnow)
+
 
 GRACE = timedelta(days=14)
 ACTIVE = ("pending", "proposed", "approved")
@@ -35,7 +36,11 @@ def cancel_future(column, ident, reason):
          "reschedule_requested_at": None}, synchronize_session=False)
 
 
+
 def scrub_user(user, name=None):
+    AiMessage.query.filter_by(user_id=user.id).delete()
+    Notification.query.filter_by(user_id=user.id).delete()
+    NotificationPref.query.filter_by(user_id=user.id).delete()
     user.email = f"deleted-{user.id}@deleted.invalid"
     user.phone = None
     user.password_hash = generate_password_hash(secrets.token_hex(32))   # nobody can sign in
@@ -50,6 +55,7 @@ def purge_patient(user):
     p = user.patient
     pid = p.id
     cancel_future(Appointment.patient_id, pid, "The patient closed their account")
+    AiMessage.query.filter_by(patient_id=pid).delete()
     Appointment.query.filter_by(patient_id=pid).update({"reason": None, "reschedule_note": None})
     HealthMeasurement.query.filter_by(patient_id=pid).delete()
     WearableDevice.query.filter_by(patient_id=pid).delete()

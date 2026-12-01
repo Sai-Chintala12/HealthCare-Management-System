@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, Activity, Calendar, CalendarClock, FileText, Watch, Users, Bot, Settings, LogOut, HeartPulse, BookOpen, ShieldCheck, ShieldAlert, X, Building2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { privacyAPI, appointmentAPI } from '../api'
+import NotificationBell from './NotificationBell'
 
 const NAV = {
   patient: [
@@ -137,10 +138,13 @@ export default function AppLayout() {
               {user.role === 'doctor' ? 'Dr. ' : ''}{user.full_name}
             </span>
           </p>
-          <button onClick={signOut}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">
-            <LogOut className="h-4 w-4" /> Sign out
-          </button>
+          <div className="flex items-center gap-1">
+            {['patient', 'doctor'].includes(user.role) && <NotificationBell />}
+            <button onClick={signOut}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">
+              <LogOut className="h-4 w-4" /> Sign out
+            </button>
+          </div>
         </header>
         {user.role === 'patient' && <EmergencyBanner userId={user.id} />}
         <AppointmentBanner role={user.role} />

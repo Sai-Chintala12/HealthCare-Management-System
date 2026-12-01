@@ -196,4 +196,29 @@ export const authAPI = {
     api.post('/auth/password', { current_password, new_password }),
 }
 
+export const notificationAPI = {
+  list: () => api.get('/notifications'),
+  read: (id) => api.post(`/notifications/${id}/read`),
+  readAll: () => api.post('/notifications/read-all'),
+  prefs: () => api.get('/notifications/prefs'),
+  setPref: (kind, email) => api.put('/notifications/prefs', { kind, email }),
+}
+
+export const aiAPI = {
+  status: () => api.get('/ai/status'),
+  chat: (message) => api.post('/ai/chat', { message }),
+  history: () => api.get('/ai/history'),
+  clear: () => api.delete('/ai/history'),
+  doctorChat: (pid, data) => api.post(`/doctor/patients/${pid}/ai`, data),
+  doctorHistory: (pid) => api.get(`/doctor/patients/${pid}/ai/history`),
+  doctorClear: (pid) => api.delete(`/doctor/patients/${pid}/ai/history`),
+  consent: () => api.get('/privacy/ai'),
+  setConsent: (allow_ai) => api.put('/privacy/ai', { allow_ai }),
+}
+
+export const dashboardAPI = {
+  patient: () => api.get('/dashboard'),
+  doctor: () => api.get('/doctor/dashboard'),
+}
+
 export default api

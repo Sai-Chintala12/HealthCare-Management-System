@@ -131,6 +131,7 @@ def main():
     s.add_argument("--email", help="delete this one now, for testing")
     s.set_defaults(fn=cmd_purge)
 
+    sub.add_parser("send-reminders").set_defaults(fn=cmd_reminders)
     sub.add_parser("list").set_defaults(fn=cmd_list)
 
     args = p.parse_args()
@@ -149,6 +150,13 @@ def cmd_purge(a):
     else:
         print(f"Deleted {purge_due()} account(s) whose 14 days are over.")
 
+def cmd_reminders(_):
+    from app.routes.appointments import create_reminders
+    from app.notify import deliver_pending
+    n = create_reminders()
+    db.session.commit()
+    deliver_pending()
+    print(f"Created {n} reminder(s).")
 
 if __name__ == "__main__":
     main()

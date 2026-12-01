@@ -4,6 +4,7 @@ from ..extensions import db
 from ..models import CareRelationship, AccessLog, EmergencyAccess, StaffLog, Hospital, utcnow
 from ..security import role_required, current_patient, current_doctor, doctor_can_access
 from ..access import doctor_permissions, emergency_until
+from ..notify import notify, patient_uid
 
 privacy_bp = Blueprint("privacy", __name__)
 
@@ -114,5 +115,8 @@ def emergency(pid):
     db.session.add(EmergencyAccess(patient_id=pid, doctor_id=doctor.id, reason=reason, expires_at=until))
     db.session.add(AccessLog(patient_id=pid, doctor_id=doctor.id, area="emergency",
                              emergency=True, reason=reason))
+    
+    notify(patient_uid(pid), "access", "Emergency access to your live data",
+           f"Dr. {doctor.user.full_name} used emergency access. Open Privacy to see the reason.", "/patient/privacy")    
     db.session.commit()
     return jsonify(emergency_until=until.isoformat()), 201

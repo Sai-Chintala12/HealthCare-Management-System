@@ -4,6 +4,7 @@ from flask_jwt_extended import jwt_required, get_jwt
 from ..extensions import db
 from ..models import User, Doctor, Patient, CareRelationship, utcnow
 from ..security import role_required, current_patient, current_doctor, doctor_can_access
+from ..notify import notify
 
 care_bp = Blueprint("care", __name__)
 
@@ -58,31 +59,63 @@ def search_doctors():
     return jsonify([{**doctor_public(d), "relationship_status": rels.get(d.id)} for d in doctors])
 
 
+
 @care_bp.post("/care-requests")
 @role_required("patient")
 def send_request():
     data = request.get_json(silent=True) or {}
+
     try:
         doctor = db.session.get(Doctor, int(data.get("doctor_id")))
     except (TypeError, ValueError):
         doctor = None
+
     if not doctor:
         return jsonify(error="Doctor not found"), 404
 
     patient = current_patient()
     message = (data.get("message") or "").strip()[:500] or None
-    rel = CareRelationship.query.filter_by(patient_id=patient.id, doctor_id=doctor.id).first()
+
+    rel = CareRelationship.query.filter_by(
+        patient_id=patient.id,
+        doctor_id=doctor.id
+    ).first()
 
     if rel and rel.status == "pending":
-        return jsonify(error="You already have a pending request with this doctor"), 409
-    if rel and rel.status == "accepted":
-        return jsonify(error="This doctor is already on your care team"), 409
+        return jsonify(
+            error="You already have a pending request with this doctor"
+        ), 409
 
-    if rel:  # previously rejected or removed: allow asking again
-        rel.status, rel.message, rel.created_at, rel.responded_at = "pending", message, utcnow(), None
+    if rel and rel.status == "accepted":
+        return jsonify(
+            error="This doctor is already on your care team"
+        ), 409
+
+    if rel:
+        # Allow a patient to send the request again.
+        rel.status = "pending"
+        rel.message = message
+        rel.created_at = utcnow()
+        rel.responded_at = None
     else:
-        db.session.add(CareRelationship(patient_id=patient.id, doctor_id=doctor.id, message=message))
+        rel = CareRelationship(
+            patient_id=patient.id,
+            doctor_id=doctor.id,
+            message=message
+        )
+        db.session.add(rel)
+
+    # Notify the doctor for both new and renewed requests.
+    notify(
+        doctor.user_id,
+        "request",
+        "New patient request",
+        f"{patient.user.full_name} would like to be your patient.",
+        "/doctor/requests"
+    )
+
     db.session.commit()
+
     return jsonify(message="Request sent"), 201
 
 
@@ -135,6 +168,8 @@ def respond_to_request(rel_id):
     rel.responded_at = utcnow()
     if action == "accept":   # a fresh connection starts from the default switches
         rel.perm_live, rel.perm_sugar, rel.perm_safety = True, False, True
+    notify(rel.patient.user_id, "request", f"Your request was {rel.status}",
+           f"Dr. {rel.doctor.user.full_name} {rel.status} your request.", "/patient/doctors")    
     db.session.commit()
     return jsonify(message=f"Request {rel.status}")
 

@@ -4,6 +4,7 @@ import { privacyAPI, getErrorMessage } from '../../api'
 import { useToast } from '../../components/Toast'
 import { Avatar, Badge, Card, EmptyState } from '../../components/ui'
 import HistorySharing from '../../components/HistorySharing'
+import AiConsent from '../../components/AiConsent'
 
 const SWITCHES = [
   { key: 'live', label: 'Live metrics', hint: 'Heart rate, blood pressure, temperature, oxygen, steps, calories, sleep' },
@@ -11,7 +12,7 @@ const SWITCHES = [
   { key: 'safety', label: 'Safety information', hint: 'Allergies and current medications' },
 ]
 const AREA = { live: 'Live metrics', sugar: 'Blood sugar history', record: 'Visit record',
-  documents: 'Documents', emergency: 'Emergency access',   history: 'Shared history', helpdesk: 'Help desk'}
+  documents: 'Documents', emergency: 'Emergency access',   history: 'Shared history', ai: 'AI assistant', helpdesk: 'Help desk'}
 
 function Switch({ checked, onChange, label }) {
   return (
@@ -98,6 +99,8 @@ export default function Privacy() {
             </div>
           )}
       </Card>
+
+      <AiConsent />
 
       <HistorySharing />
       <Card title="Access history">

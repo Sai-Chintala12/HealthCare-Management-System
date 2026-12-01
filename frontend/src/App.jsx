@@ -25,6 +25,10 @@ import VerifyEmail from './pages/VerifyEmail'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import Settings from './pages/shared/Settings'
+import PatientAssistant from './pages/patient/Assistant'
+import DoctorAssistant from './pages/doctor/Assistant'
+import PatientDashboard from './pages/patient/Dashboard'
+import DoctorDashboard from './pages/doctor/Dashboard'
 
 function RequireRole({ role }) {
   const { user } = useAuth()
@@ -55,25 +59,25 @@ export default function App() {
 
 
             <Route path="/patient" element={<RequireRole role="patient" />}>
-              <Route index element={todo('Patient dashboard')} />
+              <Route index element={<PatientDashboard />} />              
               <Route path="health" element={<PatientHealth />} />
               <Route path="wearables" element={<PatientWearables />} />
               <Route path="doctors" element={<PatientDoctors />} />
               <Route path="appointments" element={<PatientAppointments />} />
               <Route path="documents" element={<PatientDocuments />} />              
-              <Route path="assistant" element={todo('AI Assistant')} />
+              <Route path="assistant" element={<PatientAssistant />} />
               <Route path="settings" element={<Settings />} />
               <Route path="record" element={<PatientRecord />} />
               <Route path="privacy" element={<PatientPrivacy />} />
             </Route>
 
             <Route path="/doctor" element={<RequireRole role="doctor" />}>
-              <Route index element={todo('Doctor dashboard')} />
+              <Route index element={<DoctorDashboard />} />              
               <Route path="patients" element={<DoctorPatients />} />
               <Route path="patients/:patientId" element={<DoctorPatientDetail />} />
               <Route path="requests" element={<DoctorRequests />} />
               <Route path="appointments" element={<DoctorAppointments />} />
-              <Route path="assistant" element={todo('AI Assistant')} />
+              <Route path="assistant" element={<DoctorAssistant />} />
               <Route path="settings" element={<Settings />} />
               <Route path="patients/:patientId/record" element={<DoctorPatientRecord />} />
               <Route path="hospitals" element={<DoctorHospitals />} />

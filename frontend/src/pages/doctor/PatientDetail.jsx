@@ -9,13 +9,16 @@ import DocumentsPanel from '../../components/DocumentsPanel'
 import DoctorRecord from '../../components/DoctorRecord'
 import { Avatar, Button, Card, TextArea } from '../../components/ui'
 import SharedHistory from '../../components/SharedHistory'
+import AiChat from '../../components/AiChat'
 
 const TABS = [
   { key: 'record', label: 'Visits and record' },
   { key: 'documents', label: 'Documents' },
   { key: 'live', label: 'Live data' },
   { key: 'history', label: 'Shared history' },
+  { key: 'ai', label: 'AI assistant' },
 ]
+
 const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
 function LockedLive({ patientId, onGranted }) {
@@ -109,6 +112,11 @@ export default function PatientDetail() {
     remove: documentAPI.remove,
     addNote: (id, note) => documentAPI.addNote(patientId, id, note),
   }), [patientId])
+    const aiApi = useMemo(() => ({
+    history: () => aiAPI.doctorHistory(patientId),
+    clear: () => aiAPI.doctorClear(patientId),
+    send: (p) => aiAPI.doctorChat(patientId, p),
+  }), [patientId])
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -159,6 +167,7 @@ export default function PatientDetail() {
               hint="You see documents you uploaded and documents the patient chose to share with you." />
           )}
                     {tab === 'history' && <SharedHistory patientId={patientId} />}
+                              {tab === 'ai' && <AiChat doctor api={aiApi} />}
           {tab === 'live' && (!access ? <p className="text-sm text-slate-400">Loading…</p> : (
             <>
               {access.live

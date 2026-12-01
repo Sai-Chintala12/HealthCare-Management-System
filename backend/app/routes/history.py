@@ -8,6 +8,8 @@ from ..access import active_grants, log_access
 from ..watermark import stamp
 from .record import episode_dict, hidden_from_doctor
 from .documents import path_of
+from ..notify import notify, patient_uid, doctor_uid
+
 
 history_bp = Blueprint("history", __name__)
 
@@ -103,6 +105,9 @@ def approve(req_id):
     g, err = make_grant(p.id, r.doctor_id, request.get_json(silent=True) or {}, r.id)
     if err:
         return err
+    notify(doctor_uid(r.doctor_id), "share", "Older history was shared with you",
+           "The patient approved your request.", f"/doctor/patients/{p.id}")
+    
     r.status, r.responded_at = "approved", utcnow()
     db.session.commit()
     return jsonify(message="Shared")
@@ -116,6 +121,8 @@ def decline(req_id):
         return jsonify(error="Request not found"), 404
     if req_status(r) != "pending":
         return jsonify(error="This request is no longer open"), 409
+    notify(doctor_uid(r.doctor_id), "share", "Your request was declined",
+           f"Dr. {r.doctor.user.full_name} declined your request.", f"/doctor/patients/{r.patient_id}")
     r.status, r.responded_at = "declined", utcnow()
     db.session.commit()
     return jsonify(message="Declined")
@@ -154,6 +161,9 @@ def share_now():
     g, err = make_grant(p.id, did, data)
     if err:
         return err
+
+    notify(doctor_uid(did), "share", "A patient shared older history with you", None, f"/doctor/patients/{p.id}")
+    
     db.session.commit()
     return jsonify(message="Shared"), 201
 
@@ -232,6 +242,9 @@ def doctor_request(pid):
     retry = cooldown_until(doctor.id, pid)
     if retry:
         return jsonify(error=f"The patient declined your last request. You can ask again after {retry:%b %d}."), 403
+
+    notify(patient_uid(pid), "share", "A doctor asked for older history",
+           f"Dr. {doctor.user.full_name} sent a request. You choose what to share.", "/patient/privacy")
 
     db.session.add(HistoryRequest(patient_id=pid, doctor_id=doctor.id, message=message))
     db.session.commit()

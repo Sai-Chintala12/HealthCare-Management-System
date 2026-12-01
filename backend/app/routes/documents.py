@@ -7,6 +7,7 @@ from ..extensions import db
 from ..models import MedicalDocument, DocumentNote, DocumentShare, CareRelationship
 from ..security import role_required, current_patient, current_doctor, doctor_can_access
 from ..access import log_access
+from ..notify import notify, patient_uid, doctor_uid
 
 documents_bp = Blueprint("documents", __name__)
 
@@ -152,13 +153,14 @@ def patient_upload():
         return err
     for did in ids:
         db.session.add(DocumentShare(document_id=doc.id, doctor_id=did))
+        notify(doctor_uid(did), "share", "A patient shared a document with you", None, f"/doctor/patients/{pid}")
     db.session.commit()
     return jsonify(doc_dict(doc, int(get_jwt_identity()), with_shares=True)), 201
 
 
 @documents_bp.put("/documents/<int:doc_id>/shares")
 @role_required("patient")
-def set_shares(doc_id):
+def set_shares(doc_id): 
     d = my_doc(doc_id)
     if not d:
         return jsonify(error="Document not found"), 404
@@ -166,8 +168,13 @@ def set_shares(doc_id):
     if ids is None:
         return jsonify(error="You can only share with doctors on your care team"), 400
     DocumentShare.query.filter_by(document_id=d.id).delete()
+    before = {s.doctor_id for s in d.shares}
+    DocumentShare.query.filter_by(document_id=d.id).delete()
     for did in ids:
         db.session.add(DocumentShare(document_id=d.id, doctor_id=did))
+        if did not in before:
+            notify(doctor_uid(did), "share", "A patient shared a document with you", None,
+                   f"/doctor/patients/{d.patient_id}")
     db.session.commit()
     return jsonify(message="Sharing updated")
 
@@ -202,13 +209,16 @@ def doctor_list(pid):
 @documents_bp.post("/doctor/patients/<int:pid>/documents")
 @role_required("doctor")
 def doctor_upload(pid):
-    if not doctor_can_access(current_doctor().id, pid):
+    doctor = current_doctor()
+    if not doctor_can_access(doctor.id, pid):        
         return jsonify(error="Patient not found"), 404
     doc, err = store(pid)
     if err:
         return err
+    notify(patient_uid(pid), "share", "A doctor added a document to your record",
+           f"Dr. {doctor.user.full_name} uploaded a document.", "/patient/documents")
+    db.session.commit()
     return jsonify(doc_dict(doc, int(get_jwt_identity()))), 201
-
 
 @documents_bp.get("/doctor/patients/<int:pid>/documents/<int:doc_id>/file")
 @role_required("doctor")
