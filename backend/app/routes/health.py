@@ -12,11 +12,13 @@ health_bp = Blueprint("health", __name__)
 VALID_DAYS = {0, 1, 7, 30, 90}   # 0 = live (last 60 raw readings), 1 = hourly, others = daily
 
 
-def latest_for(patient_id):
-    newest = (db.session.query(HealthMeasurement.metric_type.label("m"),
-                               func.max(HealthMeasurement.recorded_at).label("t"))
-              .filter(HealthMeasurement.patient_id == patient_id)
-              .group_by(HealthMeasurement.metric_type).subquery())
+def latest_for(patient_id, include_sugar=True):
+    q = (db.session.query(HealthMeasurement.metric_type.label("m"),
+                          func.max(HealthMeasurement.recorded_at).label("t"))
+         .filter(HealthMeasurement.patient_id == patient_id))
+    if not include_sugar:
+        q = q.filter(HealthMeasurement.metric_type != "sugar_level")
+    newest = q.group_by(HealthMeasurement.metric_type).subquery()
     rows = (HealthMeasurement.query
             .join(newest, and_(HealthMeasurement.metric_type == newest.c.m,
                                HealthMeasurement.recorded_at == newest.c.t))
@@ -122,7 +124,7 @@ def patient_latest(pid):
     if err:
         return err
     log_access(doctor.id, pid, "live")
-    return jsonify(latest_for(pid))
+    return jsonify(latest_for(pid, include_sugar=allowed(doctor.id, pid, "sugar")))
 
 
 @health_bp.get("/doctor/patients/<int:pid>/health/series")
@@ -134,4 +136,18 @@ def patient_series(pid):
     args = _query_args()
     if not args:
         return jsonify(error="Invalid metric or days"), 400
+    if args[0] == "sugar_level" and not allowed(doctor.id, pid, "sugar"):
+        return jsonify(error="The patient has not shared blood sugar history with you"), 403
+    return jsonify(series_for(pid, *args))
+
+
+def patient_series(pid):
+    doctor, err = live_gate(pid)
+    if err:
+        return err
+    args = _query_args()
+    if not args:
+        return jsonify(error="Invalid metric or days"), 400
+    if args[0] == "sugar_level" and not allowed(doctor.id, pid, "sugar"):
+        return jsonify(error="The patient has not shared blood sugar history with you"), 403
     return jsonify(series_for(pid, *args))
