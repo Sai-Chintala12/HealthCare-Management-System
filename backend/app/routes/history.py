@@ -4,9 +4,9 @@ from flask import Blueprint, request, jsonify, send_file, current_app
 from ..extensions import db
 from ..models import HistoryRequest, HistoryGrant, Episode, MedicalDocument, utcnow
 from ..security import role_required, current_patient, current_doctor, doctor_can_access
-from ..access import active_grants, log_access
+from ..access import active_grants, log_access, allowed
 from ..watermark import stamp
-from .record import episode_dict, hidden_from_doctor
+from .record import episode_dict, hidden_from_doctor, SAFETY
 from .documents import path_of
 from ..notify import notify, patient_uid, doctor_uid
 
@@ -211,6 +211,7 @@ def doctor_view(pid):
             .order_by(MedicalDocument.created_at.desc()).all()) if doc_ids else []
     if eps or docs:
         log_access(doctor.id, pid, "history")
+        show_safety = allowed(doctor.id, pid, "safety")
 
     return jsonify(
         request={"status": status, "message": last.message, "created_at": iso(last.created_at),
@@ -218,7 +219,9 @@ def doctor_view(pid):
         can_request=status != "pending" and retry is None,
         retry_after=iso(retry),
         grants=[{"expires_at": iso(g.expires_at)} for g in grants],
-        episodes=[episode_dict(e, e.visits, [x for x in e.entries if not hidden_from_doctor(x)]) for e in eps],
+        episodes=[episode_dict(e, e.visits, [x for x in e.entries
+                                             if not hidden_from_doctor(x) and (show_safety or x.entry_type not in SAFETY)])
+                  for e in eps],       
         documents=[{"id": d.id, "title": d.title, "doc_type": d.doc_type,
                     "document_date": iso(d.document_date), "mime_type": d.mime_type} for d in docs])
 
