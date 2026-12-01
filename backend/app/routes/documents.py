@@ -160,15 +160,15 @@ def patient_upload():
 
 @documents_bp.put("/documents/<int:doc_id>/shares")
 @role_required("patient")
-def set_shares(doc_id): 
+def set_shares(doc_id):
     d = my_doc(doc_id)
     if not d:
         return jsonify(error="Document not found"), 404
     ids = valid_share_ids(d.patient_id, (request.get_json(silent=True) or {}).get("doctor_ids"))
     if ids is None:
         return jsonify(error="You can only share with doctors on your care team"), 400
-    DocumentShare.query.filter_by(document_id=d.id).delete()
-    before = {s.doctor_id for s in d.shares}
+
+    before = {s.doctor_id for s in DocumentShare.query.filter_by(document_id=d.id)}
     DocumentShare.query.filter_by(document_id=d.id).delete()
     for did in ids:
         db.session.add(DocumentShare(document_id=d.id, doctor_id=did))
