@@ -5,3 +5,6 @@ venv/
 node_modules/
 dist/
 .vscode/
+.env.*
+!.env.example
+.pytest_cache/
