@@ -14,7 +14,7 @@ PASSWORD = "Violet-Harbor-Quiet-92"
 # Must be set before the app is created. Tests never touch the real database or a real AI service.
 os.environ["DATABASE_URL"] = (
     f"postgresql://{quote_plus(os.environ['POSTGRES_USER'])}:{quote_plus(os.environ['POSTGRES_PASSWORD'])}"
-    f"@db:5432/{TEST_DB}")
+    f"@{os.environ.get('TEST_DB_HOST', 'db')}:5432/{TEST_DB}")
 os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["UPLOAD_DIR"] = "/tmp/hms-test-uploads"
 
