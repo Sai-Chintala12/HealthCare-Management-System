@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hms
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hms-config
+  namespace: hms
+data:
+  APP_TZ: "America/New_York"
+  APP_URL: "http://localhost:8080"
+  SMTP_HOST: "mailhog"
+  SMTP_PORT: "1025"
+  MAIL_FROM: "CareConnect <no-reply@careconnect.local>"
+  MAIL_LOG_LINKS: "0"
+  UPLOAD_DIR: "/data/uploads"
+  AI_MODEL: "claude-sonnet-5-5"
+  POSTGRES_USER: "hms_user"
+  POSTGRES_DB: "hms"

@@ -1,0 +1,56 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: uploads
+  namespace: hms
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: hms
+spec:
+  selector: { app: backend }
+  ports: [{ port: 5000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: hms
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: backend }
+  template:
+    metadata:
+      labels: { app: backend }
+    spec:
+      securityContext: { fsGroup: 999 }
+      containers:
+        - name: backend
+          image: hms-backend:local
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 5000 }]
+          envFrom:
+            - configMapRef: { name: hms-config }
+            - secretRef: { name: hms-secret }
+          readinessProbe:
+            httpGet: { path: /api/ping, port: 5000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /api/ping, port: 5000 }
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          volumeMounts:
+            - { name: uploads, mountPath: /data/uploads }
+      volumes:
+        - name: uploads
+          persistentVolumeClaim: { claimName: uploads }

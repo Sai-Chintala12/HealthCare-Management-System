@@ -1,0 +1,55 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: send-reminders
+  namespace: hms
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: run
+              image: hms-backend:local
+              imagePullPolicy: IfNotPresent
+              command: ["python", "manage.py", "send-reminders"]
+              envFrom:
+                - configMapRef: { name: hms-config }
+                - secretRef: { name: hms-secret }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: purge-deleted
+  namespace: hms
+spec:
+  schedule: "0 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext: { fsGroup: 999 }
+          containers:
+            - name: run
+              image: hms-backend:local
+              imagePullPolicy: IfNotPresent
+              command: ["python", "manage.py", "purge-deleted"]
+              envFrom:
+                - configMapRef: { name: hms-config }
+                - secretRef: { name: hms-secret }
+              volumeMounts:
+                - { name: uploads, mountPath: /data/uploads }
+          volumes:
+            - name: uploads
+              persistentVolumeClaim: { claimName: uploads }
