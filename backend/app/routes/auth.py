@@ -4,7 +4,8 @@ from datetime import date, timedelta
 from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
-from ..extensions import db
+from ..extensions import db, limiter
+from werkzeug.security import check_password_hash, generate_password_hash
 from ..models import User, Patient, Doctor, Hospital, HospitalMember, utcnow
 from ..codes import normalize_code
 from ..passwords import check_password
@@ -21,6 +22,7 @@ MAIL_GAP = timedelta(seconds=60)
 VERIFY_TTL = 48 * 3600
 RESET_TTL = 3600
 
+DUMMY_HASH = generate_password_hash("dummy-password")
 
 def to_int(value):
     try:
@@ -87,6 +89,7 @@ def read_token(salt, token, max_age):
 # ---------- registration and login ----------
 
 @auth_bp.post("/register")
+@limiter.limit("10 per hour")
 def register():
     d = request.get_json(silent=True) or {}
     email = (d.get("email") or "").strip().lower()
@@ -142,22 +145,26 @@ def register():
 
 
 @auth_bp.post("/login")
+@limiter.limit("10 per hour")
 def login():
     d = request.get_json(silent=True) or {}
     user = User.query.filter_by(email=(d.get("email") or "").strip().lower()).first()
+    generic = jsonify(error="Incorrect email or password, or the account is temporarily locked. "
+                            "If you tried several times, wait 15 minutes."), 401
 
     if user and user.locked_until and user.locked_until > utcnow():
-        mins = int((user.locked_until - utcnow()).total_seconds() // 60) + 1
-        return jsonify(error=f"Too many failed attempts. Try again in {mins} minute{'s' if mins != 1 else ''}.",
-                       code="locked"), 423
+        user.check_password(d.get("password") or "")      # same work as a normal attempt
+        return generic
 
-    if not user or not user.check_password(d.get("password") or ""):
-        if user:
-            user.failed_logins = (user.failed_logins or 0) + 1
-            if user.failed_logins >= MAX_FAILS:
-                user.locked_until, user.failed_logins = utcnow() + LOCK_TIME, 0
-            db.session.commit()
-        return jsonify(error="Incorrect email or password"), 401
+    if not user:
+        check_password_hash(DUMMY_HASH, d.get("password") or "")   # same timing for unknown emails
+        return generic
+    if not user.check_password(d.get("password") or ""):
+        user.failed_logins = (user.failed_logins or 0) + 1
+        if user.failed_logins >= MAX_FAILS:
+            user.locked_until, user.failed_logins = utcnow() + LOCK_TIME, 0
+        db.session.commit()
+        return generic
 
     if not user.email_verified_at:
         return jsonify(error="Please confirm your email first. Check your inbox for the link.",
@@ -193,6 +200,7 @@ def verify_email():
 
 
 @auth_bp.post("/resend-verification")
+@limiter.limit("5 per hour")
 def resend_verification():
     email = ((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
     user = User.query.filter_by(email=email).first()
@@ -203,6 +211,7 @@ def resend_verification():
 
 
 @auth_bp.post("/forgot")
+@limiter.limit("5 per hour")
 def forgot():
     email = ((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
     user = User.query.filter_by(email=email).first()

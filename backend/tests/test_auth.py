@@ -37,7 +37,7 @@ def test_account_locks_after_five_failures(client, make_user):
     bad = {"email": u.email, "password": "wrong-password-1"}
     assert [client.post("/api/auth/login", json=bad).status_code for _ in range(5)] == [401] * 5
     r = client.post("/api/auth/login", json={"email": u.email, "password": PASSWORD})
-    assert r.status_code == 423 and r.get_json()["code"] == "locked"
+    assert r.status_code == 401
 
 
 def test_a_successful_login_resets_the_failure_count(client, make_user):

@@ -20,4 +20,4 @@ RUN useradd --system --create-home appuser \
 USER appuser
 
 EXPOSE 5000
-CMD ["gunicorn", "-b", "0.0.0.0:5000", "--workers", "2", "--threads", "4", "--timeout", "90", "run:app"]
+CMD ["sh", "-c", "flask --app run db upgrade && exec gunicorn -b 0.0.0.0:5000 --workers 2 --threads 4 --timeout 90 run:app"]

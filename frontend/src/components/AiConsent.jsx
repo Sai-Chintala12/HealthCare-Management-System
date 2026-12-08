@@ -26,7 +26,7 @@ export default function AiConsent() {
           <p className="text-sm font-medium text-slate-800">Let my doctors use an AI assistant on my data</p>
           <p className="mt-1 text-xs text-slate-500">
             When on, a doctor on your care team can ask an AI service to analyse only the information that doctor is already
-            allowed to see. Your name and contact details are not sent. The AI service is run by a third party, so it is off by default.
+            allowed to see. Your name, email and phone are not added automatically, but text you or your doctors typed (notes, symptoms) is sent as written. The AI service is run by a third party, so it is off by default.
             Every use appears in your access history below.
           </p>
         </div>

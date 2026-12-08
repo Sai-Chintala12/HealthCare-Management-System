@@ -19,3 +19,4 @@ data:
   AI_MODEL: "claude-sonnet-5-5"
   POSTGRES_USER: "hms_user"
   POSTGRES_DB: "hms"
+  PROXY_HOPS: "2"

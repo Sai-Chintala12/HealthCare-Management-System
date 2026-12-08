@@ -78,7 +78,7 @@ export default function AiChat({ api, doctor = false }) {
         ) : mode === 'live' ? (
           <p>
             {doctor ? 'The information you are allowed to see for this patient' : 'Your readings and record'} is sent to an AI service
-            to produce each answer. Names and contact details are not sent.
+            to produce each answer. Names and contact details are not added automatically, but text people typed (notes, symptoms, your questions) is sent as written, so avoid typing names.
           </p>
         ) : null}
       </div>

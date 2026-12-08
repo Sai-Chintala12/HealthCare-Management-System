@@ -1,7 +1,6 @@
 import os
 from flask import Flask, jsonify
-from .extensions import db, jwt, cors
-
+from .extensions import db, jwt, cors, limiter, migrate
 
 def create_app():
     app = Flask(__name__)
@@ -20,10 +19,20 @@ def create_app():
     app.config["MAIL_LOG_LINKS"] = os.environ.get("MAIL_LOG_LINKS", "0") == "1"
     app.config["ANTHROPIC_API_KEY"] = os.environ.get("ANTHROPIC_API_KEY", "")
     app.config["AI_MODEL"] = os.environ.get("AI_MODEL", "claude-sonnet-5-5")
+    app.config["RATELIMIT_STORAGE_URI"] = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
+    app.config["RATELIMIT_ENABLED"] = os.environ.get("RATELIMIT_ENABLED", "1") == "1"
+    hops = int(os.environ.get("PROXY_HOPS", "0"))
+    if hops:
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops)
+
+
 
     db.init_app(app)
+    migrate.init_app(app, db)
     jwt.init_app(app)
     cors.init_app(app, origins=[app.config["APP_URL"]])
+    limiter.init_app(app)
 
     @jwt.token_in_blocklist_loader
     def token_revoked(_header, payload):
@@ -77,6 +86,10 @@ def create_app():
         (deliver_pending if resp.status_code < 400 else discard_pending)()
         return resp
 
+    @app.errorhandler(429)
+    def too_many(_):
+        return jsonify(error="Too many attempts. Please wait a few minutes and try again."), 429
+
     @app.errorhandler(413)
     def too_large(_):
         return jsonify(error="File is larger than 15 MB"), 413
@@ -85,7 +98,5 @@ def create_app():
     def ping():
         return {"status": "ok"}
 
-    with app.app_context():
-        db.create_all()
 
     return app

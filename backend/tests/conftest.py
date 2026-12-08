@@ -18,7 +18,7 @@ os.environ["DATABASE_URL"] = (
 os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["UPLOAD_DIR"] = "/tmp/hms-test-uploads"
 
-
+os.environ["RATELIMIT_ENABLED"] = "0"
 @pytest.fixture(scope="session")
 def flask_app():
     from app import create_app
