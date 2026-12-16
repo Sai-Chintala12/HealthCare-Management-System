@@ -89,3 +89,26 @@ def test_shared_documents_are_view_only(client, world, add_doc):
     url = f"/api/doctor/patients/{pid}/shared/documents/{doc}/file"
     assert client.get(url + "?download=1", headers=world.bh).status_code == 403
     assert client.get(url, headers=world.bh).status_code == 404         # not shared with this doctor
+
+
+
+
+def test_shared_history_respects_the_safety_switch(client, flask_app, world, set_switch, add_visit):
+    from app.extensions import db
+    from app.models import PatientEntry
+    ep = add_visit(world.pat.id, world.a.id, world.a.user_id, "x", "Heart")
+    with flask_app.app_context():
+        db.session.add(PatientEntry(patient_id=world.pat.id, episode_id=ep, entry_type="allergy",
+                                    title="PENICILLIN-ALLERGY", safety_visible=True))
+        db.session.commit()
+    assert share(client, world, ep).status_code == 201
+
+    def history_text():
+        r = client.get(f"/api/doctor/patients/{world.pat.id}/history", headers=world.bh)
+        assert r.status_code == 200
+        return r.get_data(as_text=True)
+
+    set_switch(world.ph, world.rel_b, safety=True)
+    assert "PENICILLIN-ALLERGY" in history_text()
+    set_switch(world.ph, world.rel_b, safety=False)
+    assert "PENICILLIN-ALLERGY" not in history_text()

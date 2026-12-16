@@ -132,3 +132,28 @@ def test_visits_can_be_edited_only_by_their_author_and_only_for_24_hours(client,
         Visit.query.update({"created_at": utcnow() - timedelta(hours=25)})
         db.session.commit()
     assert client.put(url, json=body, headers=world.ah).status_code == 403
+
+
+
+
+def test_live_data_hides_sugar_until_the_patient_allows_it(client, flask_app, world, set_switch):
+    from app.extensions import db
+    from app.models import HealthMeasurement, utcnow
+    pid = world.pat.id
+    with flask_app.app_context():
+        db.session.add(HealthMeasurement(patient_id=pid, metric_type="heartbeat", value=70, unit="bpm",
+                                         recorded_at=utcnow(), source="simulator"))
+        db.session.add(HealthMeasurement(patient_id=pid, metric_type="sugar_level", value=111, unit="mg/dL",
+                                         recorded_at=utcnow(), source="manual", context="fasting"))
+        db.session.commit()
+
+    latest = f"/api/doctor/patients/{pid}/health/latest"
+    series = f"/api/doctor/patients/{pid}/health/series?metric=sugar_level&days=0"
+
+    metrics = client.get(latest, headers=world.ah).get_json()["metrics"]
+    assert "heartbeat" in metrics and "sugar_level" not in metrics      # live is on, sugar is off
+    assert client.get(series, headers=world.ah).status_code == 403
+
+    set_switch(world.ph, world.rel_a, sugar=True)
+    assert "sugar_level" in client.get(latest, headers=world.ah).get_json()["metrics"]
+    assert client.get(series, headers=world.ah).status_code == 200
