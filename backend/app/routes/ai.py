@@ -4,7 +4,7 @@ from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..extensions import db
 from ..models import AiMessage, Patient, utcnow
-from ..security import role_required, current_patient, current_doctor, doctor_can_access
+from ..security import role_required, current_patient, current_doctor, doctor_can_access, json_body
 from ..access import log_access
 from ..ai_context import patient_context, doctor_context
 
@@ -119,7 +119,7 @@ def status():
 @role_required("patient")
 def patient_chat():
     p = current_patient()
-    msg = ((request.get_json(silent=True) or {}).get("message") or "").strip()
+    msg = ((json_body()).get("message") or "").strip()
     if not msg or len(msg) > MAX_QUESTION:
         return jsonify(error=f"Write a question of up to {MAX_QUESTION} characters"), 400
     if over_limit():
@@ -153,7 +153,7 @@ def doctor_chat(pid):
     if not db.session.get(Patient, pid).allow_ai:
         return jsonify(error="The patient has not allowed AI analysis of their data.", code="ai_off"), 403
 
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     msg = (d.get("message") or "").strip()
     note = (d.get("consultation_note") or "").strip()
     if d.get("analyze") is True and not msg:

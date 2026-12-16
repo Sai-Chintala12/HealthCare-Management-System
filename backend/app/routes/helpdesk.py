@@ -4,7 +4,7 @@ from flask_jwt_extended import get_jwt_identity
 from ..extensions import db
 from ..models import (HospitalMember, Hospital, Staff, StaffLog, Appointment, TimeOff, User, Patient,
                       CareRelationship, WaitingEntry, Referral, utcnow)
-from ..security import role_required, current_patient
+from ..security import role_required, current_patient, json_body
 from ..codes import pretty
 from .appointments import (blocks_on, zone, local_dt, approved_hospital_ids, SLOT, slots_for, slot_error,
                            patient_busy, save, appt_dict, clip, parse_when, release_unsettled,
@@ -92,7 +92,7 @@ def set_hospital():
     s, err = admin_ctx()
     if err:
         return err
-    value = (request.get_json(silent=True) or {}).get("patient_visible")
+    value = (json_body()).get("patient_visible")
     if not isinstance(value, bool):
         return jsonify(error="Invalid value"), 400
     s.hospital.patient_visible = value
@@ -107,7 +107,7 @@ def set_details():
     s, err = admin_ctx()
     if err:
         return err
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     h = s.hospital
     h.address = clip(d.get("address"), 255) or None
     h.city = clip(d.get("city"), 80) or None
@@ -150,7 +150,7 @@ def respond(mid):
     s, err = admin_ctx()
     if err:
         return err
-    action = (request.get_json(silent=True) or {}).get("action")
+    action = (json_body()).get("action")
     m = db.session.get(HospitalMember, mid)
     if not m or m.hospital_id != s.hospital_id:
         return jsonify(error="Not found"), 404
@@ -228,7 +228,7 @@ def lookup():
     s, err = staff_ctx()
     if err:
         return err
-    email = ((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
+    email = ((json_body()).get("email") or "").strip().lower()
     used = StaffLog.query.filter(StaffLog.staff_id == s.id,
                                  StaffLog.action.in_(("lookup_patient", "lookup_failed")),
                                  StaffLog.created_at >= utcnow() - timedelta(hours=1)).count()
@@ -299,7 +299,7 @@ def book():
     s, err = staff_ctx()
     if err:
         return err
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     pid, mid = int_or_none(d.get("patient_id")), int_or_none(d.get("member_id"))
     if not pid or not mid:
         return jsonify(error="Choose a patient and a doctor"), 400
@@ -403,7 +403,7 @@ def cancel(aid):
         return jsonify(error="Appointment not found"), 404
     a.late_cancel = a.status == "approved" and a.start_at - utcnow() < LATE_CANCEL
     a.status, a.cancelled_by = "cancelled", "helpdesk"
-    a.cancel_reason = clip((request.get_json(silent=True) or {}).get("reason"), 300) or None
+    a.cancel_reason = clip((json_body()).get("reason"), 300) or None
     a.reschedule_requested_at = None
     tell(a, "patient", "Your appointment was cancelled by the hospital")
     tell(a, "doctor", "An appointment was cancelled by the help desk")
@@ -421,7 +421,7 @@ def move(aid):
     a = hospital_appt(s, aid)
     if not a:
         return jsonify(error="Appointment not found"), 404
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     when = parse_when(d, zone(s.hospital_id))
     if not when:
         return jsonify(error="Choose a date and time"), 400
@@ -451,7 +451,7 @@ def refer():
     s, err = staff_ctx()
     if err:
         return err
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     pid, mid = int_or_none(d.get("patient_id")), int_or_none(d.get("member_id"))
     m = member_for(s, mid) if mid else None
     if not pid or not m:
@@ -492,7 +492,7 @@ def add_waiting():
     s, err = staff_ctx()
     if err:
         return err
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     pid = int_or_none(d.get("patient_id"))
     if not pid or not known_patient(s, pid):
         return jsonify(error="Look the patient up by email first"), 403
@@ -521,7 +521,7 @@ def close_waiting(wid):
     if err:
         return err
     w = db.session.get(WaitingEntry, wid)
-    outcome = (request.get_json(silent=True) or {}).get("outcome")
+    outcome = (json_body()).get("outcome")
     if not w or w.hospital_id != s.hospital_id or w.status != "waiting":
         return jsonify(error="Not found"), 404
     if outcome not in ("left", "removed", "booked"):
@@ -555,7 +555,7 @@ def invitations():
 @role_required("patient")
 def respond_invitation(rid):
     r = db.session.get(CareRelationship, rid)
-    action = (request.get_json(silent=True) or {}).get("action")
+    action = (json_body()).get("action")
     if not r or r.patient_id != current_patient().id or r.status != "invited":
         return jsonify(error="Invitation not found"), 404
     if action == "accept":

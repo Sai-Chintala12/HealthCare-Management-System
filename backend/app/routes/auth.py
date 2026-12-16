@@ -1,3 +1,4 @@
+from ..security import json_body
 import hashlib
 import re
 from datetime import date, timedelta
@@ -91,7 +92,7 @@ def read_token(salt, token, max_age):
 @auth_bp.post("/register")
 @limiter.limit("10 per hour")
 def register():
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     email = (d.get("email") or "").strip().lower()
     full_name = (d.get("full_name") or "").strip()
     password = d.get("password") or ""
@@ -147,7 +148,7 @@ def register():
 @auth_bp.post("/login")
 @limiter.limit("10 per hour")
 def login():
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     user = User.query.filter_by(email=(d.get("email") or "").strip().lower()).first()
     generic = jsonify(error="Incorrect email or password, or the account is temporarily locked. "
                             "If you tried several times, wait 15 minutes."), 401
@@ -190,7 +191,7 @@ def me():
 
 @auth_bp.post("/verify-email")
 def verify_email():
-    data, user = read_token("verify", (request.get_json(silent=True) or {}).get("token"), VERIFY_TTL)
+    data, user = read_token("verify", (json_body()).get("token"), VERIFY_TTL)
     if not user or user.email != data.get("email"):
         return jsonify(error="This link is invalid or has expired. Ask for a new one on the sign-in page."), 400
     if not user.email_verified_at:
@@ -202,7 +203,7 @@ def verify_email():
 @auth_bp.post("/resend-verification")
 @limiter.limit("5 per hour")
 def resend_verification():
-    email = ((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
+    email = ((json_body()).get("email") or "").strip().lower()
     user = User.query.filter_by(email=email).first()
     if user and not user.email_verified_at and mail_allowed(user):
         db.session.commit()
@@ -213,7 +214,7 @@ def resend_verification():
 @auth_bp.post("/forgot")
 @limiter.limit("5 per hour")
 def forgot():
-    email = ((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
+    email = ((json_body()).get("email") or "").strip().lower()
     user = User.query.filter_by(email=email).first()
     if user and mail_allowed(user):
         db.session.commit()
@@ -223,7 +224,7 @@ def forgot():
 
 @auth_bp.post("/reset")
 def reset():
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     data, user = read_token("reset", d.get("token"), RESET_TTL)
     if not user or data.get("h") != pw_stamp(user):
         return jsonify(error="This link is invalid, has expired, or was already used."), 400
@@ -244,7 +245,7 @@ def reset():
 @jwt_required()
 def change_password():
     user = db.session.get(User, int(get_jwt_identity()))
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     if not user.check_password(d.get("current_password") or ""):
         return jsonify(error="Your current password is not correct"), 400
     new = d.get("new_password") or ""

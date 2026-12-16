@@ -140,14 +140,3 @@ def patient_series(pid):
         return jsonify(error="The patient has not shared blood sugar history with you"), 403
     return jsonify(series_for(pid, *args))
 
-
-def patient_series(pid):
-    doctor, err = live_gate(pid)
-    if err:
-        return err
-    args = _query_args()
-    if not args:
-        return jsonify(error="Invalid metric or days"), 400
-    if args[0] == "sugar_level" and not allowed(doctor.id, pid, "sugar"):
-        return jsonify(error="The patient has not shared blood sugar history with you"), 403
-    return jsonify(series_for(pid, *args))

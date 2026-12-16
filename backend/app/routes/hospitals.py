@@ -5,7 +5,7 @@ from flask import Blueprint, request, jsonify, current_app
 from sqlalchemy import and_, exists, or_
 from ..extensions import db
 from ..models import Hospital, HospitalMember, CareRelationship, Doctor, utcnow
-from ..security import role_required, current_patient, current_doctor, doctor_can_access
+from ..security import role_required, current_patient, current_doctor, doctor_can_access, json_body
 from ..codes import new_code, normalize_code, pretty
 
 hospitals_bp = Blueprint("hospitals", __name__)
@@ -55,7 +55,7 @@ def get_settings():
 @hospitals_bp.put("/doctor/settings")
 @role_required("doctor")
 def set_settings():
-    value = (request.get_json(silent=True) or {}).get("share_location")
+    value = (json_body()).get("share_location")
     if not isinstance(value, bool):
         return jsonify(error="Invalid value"), 400
     current_doctor().share_location = value
@@ -67,7 +67,7 @@ def set_settings():
 @role_required("doctor")
 def set_listing(mid):
     m = db.session.get(HospitalMember, mid)
-    value = (request.get_json(silent=True) or {}).get("listed")
+    value = (json_body()).get("listed")
     if not m or m.doctor_id != current_doctor().id or m.status != "approved":
         return jsonify(error="Not found"), 404
     if not isinstance(value, bool):
@@ -81,7 +81,7 @@ def set_listing(mid):
 @role_required("doctor")
 def join():
     doctor = current_doctor()
-    code = normalize_code((request.get_json(silent=True) or {}).get("code"))
+    code = normalize_code((json_body()).get("code"))
     hospital = Hospital.query.filter_by(code=code).first() if len(code) == 8 else None
     if not hospital:
         return jsonify(error="Hospital code not recognised"), 404
@@ -106,7 +106,7 @@ def join():
 def create_clinic():
     """A doctor's own clinic is a hospital the doctor owns, so the same rules apply everywhere."""
     doctor = current_doctor()
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     name = clip(d.get("name"), 150)
     if len(name) < 3:
         return jsonify(error="Give your clinic a name"), 400

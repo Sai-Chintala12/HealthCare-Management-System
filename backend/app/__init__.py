@@ -1,11 +1,18 @@
 import os
 from flask import Flask, jsonify
+from werkzeug.exceptions import HTTPException
 from .extensions import db, jwt, cors, limiter, migrate
+
 
 def create_app():
     app = Flask(__name__)
+    secret = os.environ["JWT_SECRET_KEY"]
+    if len(secret) < 32:
+        raise RuntimeError("JWT_SECRET_KEY must be at least 32 characters. "
+                           "Generate one with: openssl rand -hex 32")
+
     app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
-    app.config["JWT_SECRET_KEY"] = os.environ["JWT_SECRET_KEY"]
+    app.config["JWT_SECRET_KEY"] = secret
     app.config["JWT_ACCESS_TOKEN_EXPIRES"] = 60 * 60
     app.config["APP_TZ"] = os.environ.get("APP_TZ", "America/New_York")
     app.config["UPLOAD_DIR"] = os.environ.get("UPLOAD_DIR", "/data/uploads")
@@ -25,8 +32,6 @@ def create_app():
     if hops:
         from werkzeug.middleware.proxy_fix import ProxyFix
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops)
-
-
 
     db.init_app(app)
     migrate.init_app(app, db)
@@ -61,7 +66,6 @@ def create_app():
     from .routes.ai import ai_bp
     from .routes.dashboard import dashboard_bp
 
-
     app.register_blueprint(dashboard_bp, url_prefix="/api")
     app.register_blueprint(ai_bp, url_prefix="/api")
     app.register_blueprint(notifications_bp, url_prefix="/api")
@@ -80,11 +84,17 @@ def create_app():
     app.register_blueprint(record_bp, url_prefix="/api")
 
     @app.after_request
-    def send_queued_mail(resp):
-        """Emails are sent only when the request succeeded."""
+    def finish(resp):
+        """Send queued emails only if the request succeeded, and add security headers."""
         from .notify import deliver_pending, discard_pending
         (deliver_pending if resp.status_code < 400 else discard_pending)()
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
         return resp
+
+    # ---------- errors: always JSON, never an HTML page ----------
 
     @app.errorhandler(429)
     def too_many(_):
@@ -94,9 +104,19 @@ def create_app():
     def too_large(_):
         return jsonify(error="File is larger than 15 MB"), 413
 
+    @app.errorhandler(HTTPException)
+    def http_error(e):
+        message = "Not found" if e.code == 404 else (e.description or "Request failed")
+        return jsonify(error=message), e.code
+
+    @app.errorhandler(Exception)
+    def crash(_e):
+        app.logger.exception("Unhandled error")
+        db.session.rollback()
+        return jsonify(error="Something went wrong. Please try again."), 500
+
     @app.get("/api/ping")
     def ping():
         return {"status": "ok"}
-
 
     return app

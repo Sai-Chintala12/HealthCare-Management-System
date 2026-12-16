@@ -5,7 +5,7 @@ from flask import Blueprint, request, jsonify, send_file, current_app
 from flask_jwt_extended import jwt_required, get_jwt, get_jwt_identity
 from ..extensions import db
 from ..models import MedicalDocument, DocumentNote, DocumentShare, CareRelationship
-from ..security import role_required, current_patient, current_doctor, doctor_can_access
+from ..security import role_required, current_patient, current_doctor, doctor_can_access, json_body
 from ..access import log_access
 from ..notify import notify, patient_uid, doctor_uid
 
@@ -164,7 +164,7 @@ def set_shares(doc_id):
     d = my_doc(doc_id)
     if not d:
         return jsonify(error="Document not found"), 404
-    ids = valid_share_ids(d.patient_id, (request.get_json(silent=True) or {}).get("doctor_ids"))
+    ids = valid_share_ids(d.patient_id, (json_body()).get("doctor_ids"))
     if ids is None:
         return jsonify(error="You can only share with doctors on your care team"), 400
 
@@ -233,7 +233,7 @@ def add_note(pid, doc_id):
     d = doctor_doc(pid, doc_id)
     if not d:
         return jsonify(error="Document not found"), 404
-    text = ((request.get_json(silent=True) or {}).get("note") or "").strip()
+    text = ((json_body()).get("note") or "").strip()
     if not text or len(text) > 2000:
         return jsonify(error="Write a note of up to 2000 characters"), 400
     db.session.add(DocumentNote(document_id=d.id, doctor_id=current_doctor().id, note=text))

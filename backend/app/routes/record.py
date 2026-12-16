@@ -11,7 +11,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from ..extensions import db
 from ..models import (Episode, Visit, VisitMedication, VisitAddendum, VisitRevision, PatientEntry,
                       Patient, CareRelationship, MedicalDocument, HealthMeasurement, utcnow)
-from ..security import role_required, current_patient, current_doctor, doctor_record_access
+from ..security import role_required, current_patient, current_doctor, doctor_record_access, json_body
 from ..access import allowed, log_access
 
 record_bp = Blueprint("record", __name__)
@@ -34,6 +34,13 @@ def parse_date(raw):
 
 def iso(d):
     return d.isoformat() if d else None
+
+
+def to_int(raw):
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
 
 
 def to_number(raw, lo, hi):
@@ -210,7 +217,7 @@ def my_record():
 @record_bp.post("/record/episodes")
 @role_required("patient")
 def add_episode():
-    title = clip((request.get_json(silent=True) or {}).get("title"), 150)
+    title = clip((json_body()).get("title"), 150)
     if not title:
         return jsonify(error="Give the episode a name, e.g. 'Skin rash'"), 400
     ep = Episode(patient_id=current_patient().id, title=title, created_by=int(get_jwt_identity()))
@@ -222,7 +229,7 @@ def add_episode():
 @record_bp.post("/record/entries")
 @role_required("patient")
 def add_entry():
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     p = current_patient()
     if d.get("entry_type") not in ENTRY_TYPES:
         return jsonify(error="Choose what you are adding"), 400
@@ -235,11 +242,12 @@ def add_entry():
         return jsonify(error="Invalid date"), 400
     if start and start > date.today():
         return jsonify(error="The start date can't be in the future"), 400
-    episode_id = d.get("episode_id") or None
-    if episode_id:
-        ep = db.session.get(Episode, int(episode_id))
+    episode_id = None
+    if d.get("episode_id") not in (None, ""):
+        ep = db.session.get(Episode, to_int(d["episode_id"]) or 0)
         if not ep or ep.patient_id != p.id:
             return jsonify(error="Episode not found"), 404
+        episode_id = ep.id
     row = PatientEntry(patient_id=p.id, episode_id=episode_id, entry_type=d["entry_type"],
                        title=title, details=clip(d.get("details"), 2000) or None, start_date=start,
                        safety_visible=bool(d.get("safety_visible", True)))
@@ -290,7 +298,7 @@ def add_visit(pid):
     doctor = current_doctor()
     if doctor_record_access(doctor.id, pid) != "full":
         return jsonify(error="Patient not found"), 404
-    d = request.get_json(silent=True) or {}
+    d = json_body()
 
     try:
         visit_date = parse_date(d.get("visit_date"))
@@ -302,8 +310,8 @@ def add_visit(pid):
     if err:
         return err
 
-    if d.get("episode_id"):
-        ep = db.session.get(Episode, int(d["episode_id"]))
+        if d.get("episode_id") not in (None, ""):
+            ep = db.session.get(Episode, to_int(d["episode_id"]) or 0)
         owns = ep and ep.patient_id == pid and ep.status == "active" and any(
             v.doctor_id == doctor.id for v in ep.visits)
         if not owns:
@@ -337,7 +345,7 @@ def edit_visit(visit_id):
     if utcnow() - v.created_at >= timedelta(hours=EDIT_HOURS):
         return jsonify(error="The 24-hour edit window has passed. Add an addendum instead."), 403
 
-    fields, meds, err = parse_visit(request.get_json(silent=True) or {}, v.visit_date)
+    fields, meds, err = parse_visit(json_body(), v.visit_date)
     if err:
         return err
 
@@ -361,7 +369,7 @@ def add_addendum(visit_id):
     if (not v or v.doctor_id != doctor.id or v.episode.status != "active"
             or doctor_record_access(doctor.id, v.patient_id) != "full"):
         return jsonify(error="Visit not found"), 404
-    text = clip((request.get_json(silent=True) or {}).get("text"), 3000)
+    text = clip((json_body()).get("text"), 3000)
     if not text:
         return jsonify(error="Write the correction or addition"), 400
     db.session.add(VisitAddendum(visit_id=v.id, doctor_id=doctor.id, text=text))

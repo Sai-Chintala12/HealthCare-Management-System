@@ -1,3 +1,4 @@
+from ..security import json_body
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt, get_jwt_identity
 from sqlalchemy.exc import IntegrityError
@@ -60,7 +61,7 @@ def get_prefs():
 @notifications_bp.put("/notifications/prefs")
 @jwt_required()
 def set_pref():
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     kind, value = d.get("kind"), d.get("email")
     if kind not in KINDS or not isinstance(value, bool):
         return jsonify(error="Invalid choice"), 400

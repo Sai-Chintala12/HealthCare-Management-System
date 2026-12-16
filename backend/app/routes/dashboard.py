@@ -1,10 +1,12 @@
 from datetime import datetime, timedelta
 from flask import Blueprint, jsonify
+from ..extensions import db
 from ..models import (Appointment, Episode, Visit, Patient, CareRelationship, HospitalMember,
                       HistoryRequest, Referral, Notification, WearableDevice, HealthMeasurement, utcnow)
 from ..security import role_required, current_patient, current_doctor
 from .appointments import appt_dict, zone, release_unsettled, ACTIVE, local_dt
 from .health import latest_for
+from .history import REQUEST_TTL
 
 dashboard_bp = Blueprint("dashboard", __name__)
 FOLLOW_UP_WINDOW = timedelta(days=7)
@@ -94,7 +96,7 @@ def doctor_dashboard():
     soon, follow_ups = today() + FOLLOW_UP_WINDOW, []
     for v in latest.values():
         if v.follow_up_date and v.follow_up_date <= soon:
-            patient = Patient.query.get(v.patient_id)
+            patient = db.session.get(Patient, v.patient_id)
             follow_ups.append({"patient_id": v.patient_id, "patient": patient.user.full_name,
                                "title": v.episode.title, "date": iso(v.follow_up_date),
                                "overdue": v.follow_up_date < today()})

@@ -111,6 +111,21 @@ def test_deleting_a_patient_erases_data_but_keeps_the_doctors_notes(client, flas
     assert rec.get_json()["patient_name"] == "Deleted patient"
 
 
+def test_a_pending_deletion_hides_the_patient_from_doctors_until_cancelled(client, world, add_visit):
+    pid = world.pat.id
+    add_visit(pid, world.a.id, world.a.user_id, "x")
+    record = f"/api/doctor/patients/{pid}/record"
+    assert client.get(record, headers=world.ah).status_code == 200
+
+    url = "/api/profile/delete-request"
+    assert client.post(url, json={"password": PASSWORD, "confirm": "DELETE"}, headers=world.ph).status_code == 200
+    assert client.get(record, headers=world.ah).status_code == 404               # hidden during the wait
+
+    back = client.post("/api/auth/login", json={"email": world.pat.email, "password": PASSWORD})
+    assert back.status_code == 200 and back.get_json()["deletion_cancelled"] is True
+    assert client.get(record, headers=world.ah).status_code == 200               # signing in restores it
+
+
 def test_deleting_a_doctor_keeps_their_visits_marked_as_former(client, flask_app, world, add_visit):
     from app.extensions import db
     from app.models import User

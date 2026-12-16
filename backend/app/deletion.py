@@ -9,6 +9,7 @@ from .models import (AiMessage, Notification, Appointment, HealthMeasurement, No
                      WearableDevice, MedicalDocument, PatientEntry, HistoryRequest, HistoryGrant,
                      Referral, WaitingEntry, CareRelationship, HospitalMember, Hospital,
                      DoctorSchedule, DoctorBlock, TimeOff, BlockOverride, DocumentShare, User, utcnow)
+from .notify import notify, deliver_pending, discard_pending
 
 
 GRACE = timedelta(days=14)
@@ -36,7 +37,6 @@ def cancel_future(column, ident, reason):
          "reschedule_requested_at": None}, synchronize_session=False)
 
 
-
 def scrub_user(user, name=None):
     AiMessage.query.filter_by(user_id=user.id).delete()
     Notification.query.filter_by(user_id=user.id).delete()
@@ -54,9 +54,12 @@ def scrub_user(user, name=None):
 def purge_patient(user):
     p = user.patient
     pid = p.id
+    real_name = (user.full_name or "").strip()
+
     cancel_future(Appointment.patient_id, pid, "The patient closed their account")
     AiMessage.query.filter_by(patient_id=pid).delete()
-    Appointment.query.filter_by(patient_id=pid).update({"reason": None, "reschedule_note": None})
+    Appointment.query.filter_by(patient_id=pid).update(
+        {"reason": None, "reschedule_note": None, "doctor_note": None})
     HealthMeasurement.query.filter_by(patient_id=pid).delete()
     WearableDevice.query.filter_by(patient_id=pid).delete()
     for d in MedicalDocument.query.filter_by(patient_id=pid).all():
@@ -68,6 +71,15 @@ def purge_patient(user):
     WaitingEntry.query.filter_by(patient_id=pid).delete()
     CareRelationship.query.filter_by(patient_id=pid).update({"status": "removed", "message": None})
     p.date_of_birth = p.gender = p.blood_group = p.height_cm = p.weight_kg = None
+
+    # Other people's notifications may quote the patient's name (for example a doctor's
+    # "New appointment request"). Blank those texts. A very short name would match too much.
+    if len(real_name) >= 4:
+        Notification.query.filter(Notification.body.contains(real_name, autoescape=True)).update(
+            {"body": None}, synchronize_session=False)
+
+    # Visits, episodes and addenda are kept on purpose: the doctors who wrote them keep
+    # read-only access to their own notes, and the record now says "Deleted patient".
     scrub_user(user, "Deleted patient")
     db.session.commit()
     # Files are removed only after the database change succeeded.
@@ -76,6 +88,15 @@ def purge_patient(user):
 
 def purge_doctor(user):
     d = user.doctor
+
+    # Tell patients before their appointments are cancelled.
+    upcoming = (Appointment.query
+                .filter(Appointment.doctor_id == d.id, Appointment.status.in_(ACTIVE),
+                        Appointment.start_at > utcnow()).all())
+    for a in upcoming:
+        notify(a.patient.user_id, "appointment", "Your appointment was cancelled",
+               "The doctor closed their account.", "/patient/appointments")
+
     cancel_future(Appointment.doctor_id, d.id, "The doctor closed their account")
     for h in Hospital.query.filter_by(owner_doctor_id=d.id):
         h.patient_visible = False
@@ -91,13 +112,27 @@ def purge_doctor(user):
 
 
 def purge_user(user):
-    purge_patient(user) if user.role == "patient" else purge_doctor(user)
+    if user.role == "patient":
+        purge_patient(user)
+    elif user.role == "doctor":
+        purge_doctor(user)
+    # any other role is never purged here
 
 
 def purge_due():
+    """Delete every account whose 14-day grace period is over. One failure never stops the rest."""
     cutoff = utcnow() - GRACE
-    users = User.query.filter(User.deletion_requested_at.isnot(None), User.deleted_at.is_(None),
-                              User.deletion_requested_at <= cutoff).all()
-    for u in users:
-        purge_user(u)
-    return len(users)
+    ids = [u.id for u in User.query.filter(
+        User.deletion_requested_at.isnot(None), User.deleted_at.is_(None),
+        User.deletion_requested_at <= cutoff)]
+    done = 0
+    for uid in ids:
+        try:
+            purge_user(db.session.get(User, uid))
+            done += 1
+        except Exception:
+            db.session.rollback()
+            discard_pending()
+            current_app.logger.exception("Could not purge user %s", uid)
+    deliver_pending()
+    return done

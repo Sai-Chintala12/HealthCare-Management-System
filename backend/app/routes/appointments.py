@@ -6,9 +6,9 @@ from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError
 from ..extensions import db
 from ..models import (Appointment, DoctorSchedule, TimeOff, Episode, Doctor, Hospital, HospitalMember,
-                      DoctorBlock, BlockOverride, Patient, Notification, utcnow)
+                      DoctorBlock, BlockOverride, Patient, CareRelationship, Notification, utcnow)
 from ..notify import notify, deliver_pending
-from ..security import role_required, current_patient, current_doctor, doctor_can_access
+from ..security import role_required, current_patient, current_doctor, doctor_can_access, json_body
 
 appointments_bp = Blueprint("appointments", __name__)
 
@@ -30,6 +30,10 @@ LAST_END = time(23, 30)
 MAX_OPEN_WITH_DOCTOR = 3
 DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
+
+def doctor_closing(did):
+    d = db.session.get(Doctor, did)
+    return bool(d and d.user.deletion_requested_at)
 
 # ---------- helpers ----------
 
@@ -351,6 +355,8 @@ def appt_dict(a, role):
 def patient_slots(did):
     if not doctor_can_access(did, current_patient().id):
         return jsonify(error="You can only book doctors on your care team"), 404
+    if doctor_closing(did):
+        return jsonify(error="This doctor is not taking bookings right now"), 404
     hid, err = resolve_location(did, request.args.get("hospital_id"))
     if err:
         return err
@@ -387,13 +393,17 @@ def patient_list():
 @role_required("patient")
 def book():
     p = current_patient()
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     try:
         did = int(d.get("doctor_id"))
     except (TypeError, ValueError):
         return jsonify(error="Choose a doctor"), 400
     if not doctor_can_access(did, p.id):
         return jsonify(error="You can only book doctors on your care team"), 400
+    
+    if doctor_closing(did):
+        return jsonify(error="This doctor is not taking bookings right now"), 404
+
     hid, err = resolve_location(did, d.get("hospital_id"))
     if err:
         return err
@@ -425,14 +435,18 @@ def book():
     if patient_busy(p.id, when):
         return jsonify(error="You already have an appointment at that time"), 409
 
+
     notify(db.session.get(Doctor, did).user_id, "appointment", "New appointment request",
-           f"{p.user.full_name} asked for {local_text(when, hid)}.", "/doctor/appointments")
+               f"{p.user.full_name} asked for {local_text(when, hid)}.", "/doctor/appointments")
+
 
     db.session.add(Appointment(patient_id=p.id, doctor_id=did, hospital_id=hid, start_at=when, reason=reason,
                                episode_id=ep.id if ep else None, booked_by_role="patient",
                                acknowledged_at=utcnow()))
     bad = save()
+
     return bad or (jsonify(message="Request sent. The doctor will confirm."), 201)
+
 
 
 @appointments_bp.post("/appointments/<int:aid>/respond")
@@ -443,7 +457,7 @@ def respond(aid):
     a = db.session.get(Appointment, aid)
     if not a or a.patient_id != current_patient().id or a.status != "proposed" or a.start_at < utcnow():
         return jsonify(error="Appointment not found"), 404
-    action = (request.get_json(silent=True) or {}).get("action")
+    action = (json_body()).get("action")
     if action == "accept":
         a.status, a.acknowledged_at = "approved", utcnow()
     elif action == "decline":
@@ -480,7 +494,7 @@ def request_reschedule(aid):
             or a.start_at <= utcnow() or a.reschedule_requested_at):
         return jsonify(error="Appointment not found"), 404
     a.reschedule_requested_at = utcnow()
-    a.reschedule_note = clip((request.get_json(silent=True) or {}).get("note"), 300) or None
+    a.reschedule_note = clip((json_body()).get("note"), 300) or None
     if not a.acknowledged_at:   # they have seen it, so it must not be released while the doctor answers
         a.acknowledged_at = utcnow()
 
@@ -509,7 +523,7 @@ def cancel(aid):
         return jsonify(error="Appointment not found"), 404
     a.late_cancel = a.status == "approved" and a.start_at - utcnow() < LATE_CANCEL
     a.status, a.cancelled_by = "cancelled", role
-    a.cancel_reason = clip((request.get_json(silent=True) or {}).get("reason"), 300) or None
+    a.cancel_reason = clip((json_body()).get("reason"), 300) or None
     a.reschedule_requested_at = None
     tell(a, "doctor" if role == "patient" else "patient", "Appointment cancelled")
     db.session.commit()
@@ -536,16 +550,24 @@ def doctor_slots():
 @role_required("doctor")
 def doctor_list():
     release_unsettled()
-    rows = (Appointment.query.filter_by(doctor_id=current_doctor().id)
-            .order_by(Appointment.start_at.desc()).limit(200).all())
-    return jsonify([appt_dict(a, "doctor") for a in rows])
+    did = current_doctor().id
+    rows = (Appointment.query.filter_by(doctor_id=did)
+    .order_by(Appointment.start_at.desc()).limit(200).all())
+    connected = {r.patient_id for r in CareRelationship.query.filter_by(doctor_id=did, status="accepted")}
+    out = []
+    for a in rows:
+        item = appt_dict(a, "doctor")
+    if a.patient_id not in connected:
+        item["patient"]["phone"] = None
+    out.append(item)
+    return jsonify(out)
 
 
 @appointments_bp.post("/doctor/appointments")
 @role_required("doctor")
 def doctor_book():
     doctor = current_doctor()
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     try:
         pid = int(d.get("patient_id"))
     except (TypeError, ValueError):
@@ -599,7 +621,7 @@ def decline(aid):
     if not a or a.status != "pending" or a.start_at < utcnow():
         return jsonify(error="Appointment not found"), 404
     a.status = "declined"
-    a.doctor_note = clip((request.get_json(silent=True) or {}).get("note"), 300) or None
+    a.doctor_note = clip((json_body()).get("note"), 300) or None
     tell(a, "patient", "Appointment declined")
     db.session.commit()
     return jsonify(message="Declined")
@@ -614,7 +636,7 @@ def propose(aid):
     if not (a and a.start_at > utcnow()
             and (a.status == "pending" or (a.status == "approved" and a.reschedule_requested_at))):
         return jsonify(error="Appointment not found"), 404
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     hid, ok = doctor_hid(current_doctor(), d)
     if not ok:
         return jsonify(error="Choose a time slot (its location is missing)"), 400
@@ -668,7 +690,7 @@ def save_schedule():
     doctor = current_doctor()
     if doctor.multi_location:
         return jsonify(error="You are using location blocks. Turn them off to edit weekly hours."), 409
-    days = (request.get_json(silent=True) or {}).get("days")
+    days = (json_body()).get("days")
     if not isinstance(days, list) or len(days) != 7:
         return jsonify(error="Send all 7 days"), 400
     parsed, seen = [], set()
@@ -698,7 +720,7 @@ def save_schedule():
 @role_required("doctor")
 def add_time_off():
     did = current_doctor().id
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     try:
         day = date.fromisoformat(d.get("day"))
     except (TypeError, ValueError):
@@ -752,7 +774,7 @@ def get_blocks():
 @role_required("doctor")
 def save_blocks():
     doctor = current_doctor()
-    raw = (request.get_json(silent=True) or {}).get("blocks")
+    raw = (json_body()).get("blocks")
     approved = approved_hospital_ids(doctor.id)
     if not approved:
         return jsonify(error="Join a hospital or create your clinic first"), 400
@@ -806,7 +828,7 @@ def turn_off_blocks():
 def cancel_block():
     """Cancel one working block on one date, and every appointment in it."""
     doctor = current_doctor()
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     try:
         day = date.fromisoformat(d.get("date"))
     except (TypeError, ValueError):

@@ -3,7 +3,7 @@ from datetime import timedelta
 from flask import Blueprint, request, jsonify, send_file, current_app
 from ..extensions import db
 from ..models import HistoryRequest, HistoryGrant, Episode, MedicalDocument, utcnow
-from ..security import role_required, current_patient, current_doctor, doctor_can_access
+from ..security import role_required, current_patient, current_doctor, doctor_can_access, json_body
 from ..access import active_grants, log_access, allowed
 from ..watermark import stamp
 from .record import episode_dict, hidden_from_doctor, SAFETY
@@ -102,7 +102,7 @@ def approve(req_id):
         return jsonify(error="This request is no longer open"), 409
     if not doctor_can_access(r.doctor_id, p.id):
         return jsonify(error="This doctor is no longer on your care team"), 400
-    g, err = make_grant(p.id, r.doctor_id, request.get_json(silent=True) or {}, r.id)
+    g, err = make_grant(p.id, r.doctor_id, json_body(), r.id)
     if err:
         return err
     notify(doctor_uid(r.doctor_id), "share", "Older history was shared with you",
@@ -122,7 +122,7 @@ def decline(req_id):
     if req_status(r) != "pending":
         return jsonify(error="This request is no longer open"), 409
     notify(doctor_uid(r.doctor_id), "share", "Your request was declined",
-           f"Dr. {r.doctor.user.full_name} declined your request.", f"/doctor/patients/{r.patient_id}")
+       "The patient declined your request for older history.", f"/doctor/patients/{r.patient_id}")
     r.status, r.responded_at = "declined", utcnow()
     db.session.commit()
     return jsonify(message="Declined")
@@ -151,7 +151,7 @@ def my_grants():
 def share_now():
     """The patient shares without waiting for a request."""
     p = current_patient()
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     try:
         did = int(data.get("doctor_id"))
     except (TypeError, ValueError):
@@ -209,9 +209,10 @@ def doctor_view(pid):
            .order_by(Episode.created_at.desc()).all()) if ep_ids else []
     docs = (MedicalDocument.query.filter(MedicalDocument.id.in_(doc_ids), MedicalDocument.patient_id == pid)
             .order_by(MedicalDocument.created_at.desc()).all()) if doc_ids else []
+    show_safety = allowed(doctor.id, pid, "safety")
     if eps or docs:
         log_access(doctor.id, pid, "history")
-        show_safety = allowed(doctor.id, pid, "safety")
+
 
     return jsonify(
         request={"status": status, "message": last.message, "created_at": iso(last.created_at),
@@ -232,7 +233,7 @@ def doctor_request(pid):
     doctor, err = doc_guard(pid)
     if err:
         return err
-    message = ((request.get_json(silent=True) or {}).get("message") or "").strip()
+    message = ((json_body()).get("message") or "").strip()
     if not 10 <= len(message) <= 300:
         return jsonify(error="Describe what you need in 10 to 300 characters"), 400
 

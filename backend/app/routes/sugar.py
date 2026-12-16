@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, request, jsonify
 from ..extensions import db
 from ..models import HealthMeasurement, utcnow
-from ..security import role_required, current_patient, current_doctor, doctor_can_access
+from ..security import role_required, current_patient, current_doctor, doctor_can_access, json_body
 from ..access import allowed, log_access
 
 sugar_bp = Blueprint("sugar", __name__)
@@ -47,7 +47,7 @@ def my_sugar():
 @sugar_bp.post("/health/sugar")
 @role_required("patient")
 def log_sugar():
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     try:
         value = float(d.get("value"))
         raw = d.get("recorded_at")

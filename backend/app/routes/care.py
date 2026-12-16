@@ -3,7 +3,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt
 from ..extensions import db
 from ..models import User, Doctor, Patient, CareRelationship, utcnow
-from ..security import role_required, current_patient, current_doctor, doctor_can_access
+from ..security import role_required, current_patient, current_doctor, doctor_can_access, json_body
 from ..notify import notify
 
 care_bp = Blueprint("care", __name__)
@@ -63,7 +63,7 @@ def search_doctors():
 @care_bp.post("/care-requests")
 @role_required("patient")
 def send_request():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
 
     try:
         doctor = db.session.get(Doctor, int(data.get("doctor_id")))
@@ -156,7 +156,7 @@ def doctor_requests():
 @care_bp.patch("/doctor/requests/<int:rel_id>")
 @role_required("doctor")
 def respond_to_request(rel_id):
-    action = (request.get_json(silent=True) or {}).get("action")
+    action = (json_body()).get("action")
     if action not in ("accept", "reject"):
         return jsonify(error="action must be 'accept' or 'reject'"), 400
 

@@ -1,3 +1,4 @@
+from ..security import json_body
 from datetime import date
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
@@ -28,7 +29,7 @@ def text(d, key, n):
 @jwt_required()
 def update_profile():
     user = db.session.get(User, int(get_jwt_identity()))
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     name = (d.get("full_name") or "").strip()
     if not 2 <= len(name) <= 120:
         return jsonify(error="Enter your full name"), 400
@@ -66,7 +67,7 @@ def update_profile():
 @jwt_required()
 def request_delete():
     user = db.session.get(User, int(get_jwt_identity()))
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     if not user.check_password(d.get("password") or ""):
         return jsonify(error="Your password is not correct"), 400
     if d.get("confirm") != "DELETE":

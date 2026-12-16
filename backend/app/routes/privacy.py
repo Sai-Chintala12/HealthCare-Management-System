@@ -2,7 +2,7 @@ from datetime import timedelta
 from flask import Blueprint, request, jsonify
 from ..extensions import db
 from ..models import CareRelationship, AccessLog, EmergencyAccess, StaffLog, Hospital, utcnow
-from ..security import role_required, current_patient, current_doctor, doctor_can_access
+from ..security import role_required, current_patient, current_doctor, doctor_can_access, json_body
 from ..access import doctor_permissions, emergency_until
 from ..notify import notify, patient_uid
 
@@ -30,7 +30,7 @@ def set_permissions(rel_id):
     rel = db.session.get(CareRelationship, rel_id)
     if not rel or rel.patient_id != current_patient().id or rel.status != "accepted":
         return jsonify(error="Doctor not found"), 404
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     for key, attr in SWITCHES.items():
         if key in data:
             if not isinstance(data[key], bool):
@@ -95,7 +95,7 @@ def emergency(pid):
     if not doctor_can_access(doctor.id, pid):
         return jsonify(error="Patient not found"), 404
 
-    reason = ((request.get_json(silent=True) or {}).get("reason") or "").strip()[:300]
+    reason = ((json_body()).get("reason") or "").strip()[:300]
     if len(reason) < 10:
         return jsonify(error="Describe the emergency (at least 10 characters)"), 400
     if emergency_until(doctor.id, pid):
