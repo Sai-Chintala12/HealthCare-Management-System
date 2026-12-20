@@ -157,3 +157,16 @@ def test_a_doctor_cannot_read_or_change_a_patients_ai_consent(client, world):
     r = client.put("/api/privacy/ai", json={"allow_ai": True}, headers=world.ah)
     assert r.status_code == 403
     assert client.get("/api/privacy/ai", headers=world.ph).get_json()["allow_ai"] is False
+
+def test_the_patient_switching_ai_consent_off_stops_the_doctors_ai(client, world):
+    pid = world.pat.id
+    assert ask_ai(client, world.ah, pid).status_code == 403
+
+    r = client.put("/api/privacy/ai", json={"allow_ai": True}, headers=world.ph)
+    assert r.status_code == 200
+    assert ask_ai(client, world.ah, pid).status_code == 200
+
+    r = client.put("/api/privacy/ai", json={"allow_ai": False}, headers=world.ph)
+    assert r.status_code == 200
+    r = ask_ai(client, world.ah, pid)
+    assert r.status_code == 403 and r.get_json()["code"] == "ai_off"
