@@ -127,3 +127,33 @@ def test_hourly_question_limit(client, world):
     for _ in range(20):
         assert client.post("/api/ai/chat", json={"message": "hello"}, headers=world.ph).status_code == 200
     assert client.post("/api/ai/chat", json={"message": "hello"}, headers=world.ph).status_code == 429
+
+
+def test_ai_consent_is_off_until_the_patient_turns_it_on(client, world):
+    r = client.get("/api/privacy/ai", headers=world.ph)
+    assert r.status_code == 200
+    assert r.get_json()["allow_ai"] is False
+
+
+def test_the_patient_can_switch_ai_consent_on_and_off(client, world):
+    r = client.put("/api/privacy/ai", json={"allow_ai": True}, headers=world.ph)
+    assert r.status_code == 200
+    assert client.get("/api/privacy/ai", headers=world.ph).get_json()["allow_ai"] is True
+    r = client.put("/api/privacy/ai", json={"allow_ai": False}, headers=world.ph)
+    assert r.status_code == 200
+    assert client.get("/api/privacy/ai", headers=world.ph).get_json()["allow_ai"] is False
+
+
+def test_ai_consent_only_accepts_true_or_false(client, world):
+    for bad in ("yes", 1, None):
+        r = client.put("/api/privacy/ai", json={"allow_ai": bad}, headers=world.ph)
+        assert r.status_code == 400
+    assert client.put("/api/privacy/ai", json={}, headers=world.ph).status_code == 400
+    assert client.get("/api/privacy/ai", headers=world.ph).get_json()["allow_ai"] is False
+
+
+def test_a_doctor_cannot_read_or_change_a_patients_ai_consent(client, world):
+    assert client.get("/api/privacy/ai", headers=world.ah).status_code == 403
+    r = client.put("/api/privacy/ai", json={"allow_ai": True}, headers=world.ah)
+    assert r.status_code == 403
+    assert client.get("/api/privacy/ai", headers=world.ph).get_json()["allow_ai"] is False

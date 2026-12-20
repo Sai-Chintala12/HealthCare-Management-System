@@ -115,6 +115,23 @@ def status():
 
 # ---------- Patient ----------
 
+@ai_bp.get("/privacy/ai")
+@role_required("patient")
+def get_ai_consent():
+    return jsonify(allow_ai=bool(current_patient().allow_ai))
+
+
+@ai_bp.put("/privacy/ai")
+@role_required("patient")
+def set_ai_consent():
+    value = json_body().get("allow_ai")
+    if not isinstance(value, bool):
+        return jsonify(error="allow_ai must be true or false"), 400
+    p = current_patient()
+    p.allow_ai = value
+    db.session.commit()
+    return jsonify(allow_ai=p.allow_ai)
+
 @ai_bp.post("/ai/chat")
 @role_required("patient")
 def patient_chat():
