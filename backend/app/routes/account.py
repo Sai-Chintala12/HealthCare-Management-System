@@ -2,7 +2,7 @@ from ..security import json_body
 from datetime import date
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from ..extensions import db
+from ..extensions import db, limiter
 from ..models import User, utcnow
 from ..deletion import blocker, GRACE
 from ..mailer import send_mail
@@ -64,6 +64,7 @@ def update_profile():
 
 
 @account_bp.post("/profile/delete-request")
+@limiter.limit("5 per 10 minutes")
 @jwt_required()
 def request_delete():
     user = db.session.get(User, int(get_jwt_identity()))

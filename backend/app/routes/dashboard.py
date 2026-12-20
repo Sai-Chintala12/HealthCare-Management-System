@@ -3,7 +3,8 @@ from flask import Blueprint, jsonify
 from ..extensions import db
 from ..models import (Appointment, Episode, Visit, Patient, CareRelationship, HospitalMember,
                       HistoryRequest, Referral, Notification, WearableDevice, HealthMeasurement, utcnow)
-from ..security import role_required, current_patient, current_doctor
+from ..security import role_required, current_patient, current_doctor, doctor_can_access
+
 from .appointments import appt_dict, zone, release_unsettled, ACTIVE, local_dt
 from .health import latest_for
 from .history import REQUEST_TTL
@@ -84,7 +85,8 @@ def doctor_dashboard():
               .order_by(Appointment.start_at).all())
 
     mine = [Appointment.doctor_id == d.id, Appointment.start_at > now]
-    connected = {r.patient_id for r in CareRelationship.query.filter_by(doctor_id=d.id, status="accepted")}
+    connected = {r.patient_id for r in CareRelationship.query.filter_by(doctor_id=d.id, status="accepted")
+                 if doctor_can_access(d.id, r.patient_id)}
 
     latest = {}                      # this doctor's most recent visit in each active problem
     rows = (Visit.query.join(Episode, Visit.episode_id == Episode.id)

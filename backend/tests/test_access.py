@@ -157,3 +157,18 @@ def test_live_data_hides_sugar_until_the_patient_allows_it(client, flask_app, wo
     set_switch(world.ph, world.rel_a, sugar=True)
     assert "sugar_level" in client.get(latest, headers=world.ah).get_json()["metrics"]
     assert client.get(series, headers=world.ah).status_code == 200
+
+def test_a_patient_with_a_pending_deletion_is_not_counted_on_the_doctor_dashboard(client, flask_app, world):
+    from app.extensions import db
+    from app.models import Patient, utcnow
+
+    before = client.get("/api/doctor/dashboard", headers=world.ah).get_json()["patients"]
+    assert before >= 1
+
+    with flask_app.app_context():
+        patient = db.session.get(Patient, world.pat.id)
+        patient.user.deletion_requested_at = utcnow()
+        db.session.commit()
+
+    after = client.get("/api/doctor/dashboard", headers=world.ah).get_json()["patients"]
+    assert after == before - 1
