@@ -94,7 +94,6 @@ def create_app():
         resp.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
         return resp
 
-    # ---------- errors: always JSON, never an HTML page ----------
 
     @app.errorhandler(429)
     def too_many(_):

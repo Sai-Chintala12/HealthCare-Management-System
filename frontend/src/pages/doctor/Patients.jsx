@@ -4,7 +4,7 @@ import { Search, Trash2, Users } from 'lucide-react'
 import { doctorAPI, getErrorMessage } from '../../api'
 import { useToast } from '../../components/Toast'
 import ConfirmDialog from '../../components/ConfirmDialog'
-import { Avatar, Button, Card, EmptyState, Field } from '../../components/ui'
+import { Avatar, Button, Card, EmptyState } from '../../components/ui'
 import FormerPatientsCard from '../../components/FormerPatientsCard'
 
 export default function Patients() {

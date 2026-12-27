@@ -14,17 +14,17 @@ appointments_bp = Blueprint("appointments", __name__)
 
 SLOT = timedelta(minutes=30)
 ACTIVE = ("pending", "proposed", "approved")
-MIN_NOTICE = timedelta(hours=3)          # patient requests and proposed times
-DOCTOR_NOTICE = timedelta(hours=24)      # doctor-booked, unless urgent
+MIN_NOTICE = timedelta(hours=3)
+DOCTOR_NOTICE = timedelta(hours=24)
 NOTICE_CHOICES = {0, 3, 24}
 MAX_AHEAD = timedelta(days=60)
 LATE_CANCEL = timedelta(hours=2)
 RELEASE_WINDOW = timedelta(hours=2)
 RELEASE_TEXT = "Not confirmed by both sides 2 hours before the start, so the time was released."
-TRAVEL_GAP = timedelta(hours=1)          # between blocks at different locations
+TRAVEL_GAP = timedelta(hours=1)
 BLOCK_CANCEL_NOTICE = timedelta(hours=2)
 MAX_LOCATIONS = 3
-DEFAULT_DAYS = {0, 1, 2, 3, 4}                      # Monday to Friday
+DEFAULT_DAYS = {0, 1, 2, 3, 4}
 DEFAULT_START, DEFAULT_END = time(9, 0), time(17, 30)
 LAST_END = time(23, 30)
 MAX_OPEN_WITH_DOCTOR = 3
@@ -35,7 +35,6 @@ def doctor_closing(did):
     d = db.session.get(Doctor, did)
     return bool(d and d.user.deletion_requested_at)
 
-# ---------- helpers ----------
 
 def zone(hid):
     """The time zone of a hospital. No hospital means the clinic default from .env."""
@@ -86,7 +85,7 @@ def parse_when(d, z):
 
 
 def parse_half_hour(raw):
-    t = time.fromisoformat(raw)                      # raises ValueError / TypeError if bad
+    t = time.fromisoformat(raw)
     if t.minute not in (0, 30) or t.second:
         raise ValueError
     return t
@@ -190,7 +189,7 @@ def create_reminders():
     rows = (Appointment.query.filter(Appointment.status == "approved", Appointment.start_at > now,
                                      Appointment.start_at <= now + timedelta(hours=24)).all())
     for a in rows:
-        key = f"rem:{a.id}:{int(a.start_at.timestamp())}"      # a moved appointment gets a new reminder
+        key = f"rem:{a.id}:{int(a.start_at.timestamp())}"
         for uid, other, link in ((a.patient.user_id, f"Dr. {a.doctor.user.full_name}", "/patient/appointments"),
                                  (a.doctor.user_id, a.patient.user.full_name, "/doctor/appointments")):
             if Notification.query.filter_by(user_id=uid, ref=key).first():
@@ -267,7 +266,7 @@ def slots_for(did, day, notice, names, hid, all_locations):
     if not blocks:
         return [], "The doctor does not work on this day"
     booked = {}
-    if names:   # the doctor sees who is booked at each time
+    if names:
         lo = min(local_dt(day, s, zone(h)) for h, s, _ in blocks)
         hi = max(local_dt(day, e, zone(h)) for h, _, e in blocks)
         rows = Appointment.query.filter(Appointment.doctor_id == did, Appointment.status.in_(ACTIVE),
@@ -348,7 +347,6 @@ def appt_dict(a, role):
     return out
 
 
-# ---------- Patient ----------
 
 @appointments_bp.get("/doctors/<int:did>/slots")
 @role_required("patient")
@@ -495,7 +493,7 @@ def request_reschedule(aid):
         return jsonify(error="Appointment not found"), 404
     a.reschedule_requested_at = utcnow()
     a.reschedule_note = clip((json_body()).get("note"), 300) or None
-    if not a.acknowledged_at:   # they have seen it, so it must not be released while the doctor answers
+    if not a.acknowledged_at:
         a.acknowledged_at = utcnow()
 
     tell(a, "doctor", "Patient asked to reschedule", "Open it to choose a new time.")
@@ -504,7 +502,6 @@ def request_reschedule(aid):
     return jsonify(message="Request sent")
 
 
-# ---------- Cancel (either side) ----------
 
 @appointments_bp.post("/appointments/<int:aid>/cancel")
 @jwt_required()
@@ -530,7 +527,6 @@ def cancel(aid):
     return jsonify(message="Appointment cancelled")
 
 
-# ---------- Doctor ----------
 
 def mine(aid):
     doctor = current_doctor()
@@ -594,7 +590,7 @@ def doctor_book():
     db.session.add(Appointment(
         patient_id=pid, doctor_id=doctor.id, hospital_id=hid, start_at=when, status="approved",
         reason=clip(d.get("reason"), 300) or None, booked_by_role="doctor", urgent=urgent,
-        acknowledged_at=utcnow() if urgent else None))   # urgent means the patient already agreed
+        acknowledged_at=utcnow() if urgent else None))
     bad = save()
     return bad or (jsonify(message="Appointment booked"), 201)
 
@@ -669,7 +665,6 @@ def complete(aid):
     return jsonify(message="Completed")
 
 
-# ---------- Doctor weekly hours and time off ----------
 
 @appointments_bp.get("/doctor/schedule")
 @role_required("doctor")
@@ -750,7 +745,6 @@ def remove_time_off(tid):
     return jsonify(message="Removed")
 
 
-# ---------- Doctor location blocks (opt-in) ----------
 
 @appointments_bp.get("/doctor/blocks")
 @role_required("doctor")
@@ -762,7 +756,7 @@ def get_blocks():
         rows = DoctorBlock.query.filter_by(doctor_id=doctor.id).order_by(DoctorBlock.weekday, DoctorBlock.start_time).all()
         blocks = [{"weekday": r.weekday, "hospital_id": r.hospital_id,
                    "start": r.start_time.strftime("%H:%M"), "end": r.end_time.strftime("%H:%M")} for r in rows]
-    else:   # a starting point built from the weekly hours, not saved until the doctor saves
+    else:
         where = single_hospital(doctor.id)
         blocks = [{"weekday": wd, "hospital_id": where, "start": s.strftime("%H:%M"), "end": en.strftime("%H:%M")}
                   for wd, (e, s, en) in schedule_for(doctor.id).items() if e]
@@ -796,7 +790,7 @@ def save_blocks():
     if len({p[1] for p in parsed}) > MAX_LOCATIONS:
         return jsonify(error=f"You can work at up to {MAX_LOCATIONS} locations"), 400
 
-    ref = date(2026, 1, 7)   # a plain winter day, only used to compare times of day across time zones
+    ref = date(2026, 1, 7)
     for wd in range(7):
         day_blocks = sorted((p for p in parsed if p[0] == wd), key=lambda p: local_dt(ref, p[2], zone(p[1])))
         for prev, nxt in zip(day_blocks, day_blocks[1:]):
@@ -865,7 +859,6 @@ def cancel_block():
     return jsonify(message=f"Session cancelled. {len(rows)} appointment(s) were cancelled.", cancelled=len(rows))
 
 
-# ---------- Reminder banner (both roles) ----------
 
 @appointments_bp.get("/appointments/soon")
 @jwt_required()

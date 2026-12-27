@@ -8,7 +8,7 @@ import DoctorSchedule from '../../components/DoctorSchedule'
 import { Button, Card, Field, Select } from '../../components/ui'
 import DoctorLocations from '../../components/DoctorLocations'
 
-const fetchProposeSlots = (date) => appointmentAPI.doctorSlots(date)     // shows who holds each time
+const fetchProposeSlots = (date) => appointmentAPI.doctorSlots(date)
 const TABS = [{ key: 'list', label: 'Appointments' }, { key: 'schedule', label: 'My schedule' }]
 const DONE = { approve: 'Approved', decline: 'Declined', propose: 'New time sent to the patient',
   cancel: 'Appointment cancelled', complete: 'Marked completed' }
@@ -41,7 +41,6 @@ export default function Appointments() {
     return () => clearInterval(id)
   }, [load])
 
-  // Normal bookings need 24 hours' notice. Urgent ones can be any time from now.
   const fetchBookSlots = useCallback((date) => appointmentAPI.doctorSlots(date, form.urgent ? 0 : 24), [form.urgent])
 
   const toggleUrgent = (e) => {

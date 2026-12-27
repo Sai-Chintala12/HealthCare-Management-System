@@ -41,7 +41,7 @@ def item(metric, value, t):
 
 class Person:
     def __init__(self, key, state):
-        rng = random.Random(key)  # same device always gets the same personality
+        rng = random.Random(key)
         self.rest_hr = rng.randint(54, 70)
         self.sys_base = rng.randint(108, 124)
         self.dia_base = rng.randint(68, 80)

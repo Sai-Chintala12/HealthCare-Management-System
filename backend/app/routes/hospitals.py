@@ -28,12 +28,11 @@ def member_dict(m, did):
     h = m.hospital
     hospital = {"id": h.id, "name": h.name, "address": h.address, "phone": h.phone,
                 "is_clinic": h.is_clinic, "timezone": h.timezone, "patient_visible": h.patient_visible}
-    if h.owner_doctor_id == did:          # only a clinic's owner sees its join code
+    if h.owner_doctor_id == did:
         hospital["code"] = pretty(h.code)
     return {"id": m.id, "status": m.status, "listed": m.listed, "hospital": hospital}
 
 
-# ---------- Doctor ----------
 
 @hospitals_bp.get("/doctor/hospitals")
 @role_required("doctor")
@@ -146,7 +145,6 @@ def leave(mid):
     return jsonify(message="Removed")
 
 
-# ---------- Patient: browse by hospital ----------
 
 def listed_members(hid):
     return (HospitalMember.query

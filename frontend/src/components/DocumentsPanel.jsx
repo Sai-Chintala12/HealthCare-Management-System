@@ -48,7 +48,7 @@ export default function DocumentsPanel({ actions, doctors, title = 'Medical docu
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [drafts, setDrafts] = useState({})
   const [noteBusy, setNoteBusy] = useState(null)
-  const [sharing, setSharing] = useState(null)       // { id, ids }
+  const [sharing, setSharing] = useState(null)
   const [shareBusy, setShareBusy] = useState(false)
   const canShare = !!(doctors && actions.share)
 
@@ -87,7 +87,6 @@ export default function DocumentsPanel({ actions, doctors, title = 'Medical docu
     }
   }
 
-  // Files need the login token, so we fetch them as a blob instead of using a plain link.
   const openFile = async (d, download) => {
     const win = download ? null : window.open('', '_blank')
     try {

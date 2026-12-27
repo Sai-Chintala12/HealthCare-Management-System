@@ -21,7 +21,7 @@ def test_history_is_shared_only_after_the_patient_approves(client, world, add_vi
     assert shared_titles(client, world) == []
     assert ask(client, world, "short").status_code == 400
     assert ask(client, world).status_code == 201
-    assert ask(client, world).status_code == 409                       # only one open request
+    assert ask(client, world).status_code == 409
 
     req = client.get("/api/history/requests", headers=world.ph).get_json()[0]
     r = client.post(f"/api/history/requests/{req['id']}/approve", headers=world.ph,
@@ -31,7 +31,6 @@ def test_history_is_shared_only_after_the_patient_approves(client, world, add_vi
     assert [e["title"] for e in data["episodes"]] == ["Heart"]
     visit = data["episodes"][0]["visits"][0]
     assert visit["diagnosis"] == "OLD-HEART-DIAG"
-    # read-only: the other doctor cannot add to the first doctor's visit
     assert client.post(f"/api/doctor/visits/{visit['id']}/addenda", json={"text": "x"}, headers=world.bh).status_code == 404
 
 
@@ -88,7 +87,7 @@ def test_shared_documents_are_view_only(client, world, add_doc):
     doc = add_doc(pid, world.pat.user_id, "Private scan")
     url = f"/api/doctor/patients/{pid}/shared/documents/{doc}/file"
     assert client.get(url + "?download=1", headers=world.bh).status_code == 403
-    assert client.get(url, headers=world.bh).status_code == 404         # not shared with this doctor
+    assert client.get(url, headers=world.bh).status_code == 404
 
 
 

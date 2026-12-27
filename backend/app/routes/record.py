@@ -22,7 +22,6 @@ SUGAR_CONTEXTS = {"fasting", "before_meal", "after_meal", "bedtime"}
 EDIT_HOURS = 24
 
 
-# ---------- helpers ----------
 
 def clip(value, n):
     return (value or "").strip()[:n]
@@ -206,7 +205,6 @@ def refresh_weight(pid):
         db.session.get(Patient, pid).weight_kg = latest.weight_kg
 
 
-# ---------- Patient ----------
 
 @record_bp.get("/record")
 @role_required("patient")
@@ -267,7 +265,6 @@ def delete_entry(entry_id):
     return jsonify(message="Deleted")
 
 
-# ---------- Doctor ----------
 
 @record_bp.get("/doctor/patients/<int:pid>/record")
 @role_required("doctor")
@@ -390,7 +387,6 @@ def resolve_episode(episode_id):
     return jsonify(message="Episode resolved. It now stays with the patient only.")
 
 
-# ---------- PDF ----------
 
 def build_pdf(patient, record, docs):
     buf = BytesIO()

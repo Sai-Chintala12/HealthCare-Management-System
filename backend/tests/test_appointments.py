@@ -53,7 +53,7 @@ def test_database_refuses_two_active_appointments_in_one_slot(flask_app, world):
         with pytest.raises(IntegrityError):
             db.session.commit()
         db.session.rollback()
-        add("cancelled")                  # a cancelled time no longer blocks the slot
+        add("cancelled")
         db.session.commit()
 
 

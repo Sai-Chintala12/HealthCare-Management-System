@@ -35,7 +35,6 @@ function ProfileCard() {
 
   useEffect(() => {
     authAPI.me().then((r) => { updateUser(r.data); setForm(toForm(r.data)) }).catch(() => {})
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const save = async (e) => {
@@ -114,7 +113,7 @@ function PasswordCard() {
     setBusy(true)
     try {
       const { data } = await authAPI.changePassword(form.current, form.next)
-      localStorage.setItem('token', data.token)      // this device stays signed in
+      localStorage.setItem('token', data.token)
       toast.success(data.message)
       setForm({ current: '', next: '', again: '' })
     } catch (err) {

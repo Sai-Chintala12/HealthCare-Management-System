@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
 import { Card } from './ui'
 
-/** items = [{ count, text, to }]. Items with a count of 0 are hidden. */
 export default function Attention({ items }) {
   const shown = items.filter((i) => i.count > 0)
   return (

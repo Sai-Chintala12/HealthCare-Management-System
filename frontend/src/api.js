@@ -39,7 +39,7 @@ export const getErrorMessage = (error) =>
 
 export const doctorAPI = {
   getRequests: () => api.get('/doctor/requests'),
-  respond: (id, action) => api.patch(`/doctor/requests/${id}`, { action }), // 'accept' | 'reject'
+  respond: (id, action) => api.patch(`/doctor/requests/${id}`, { action }),
   getPatients: () => api.get('/doctor/patients'),
   getPatient: (id) => api.get(`/doctor/patients/${id}`),
   removeRelationship: (id) => api.delete(`/care-relationships/${id}`),

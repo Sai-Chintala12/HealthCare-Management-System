@@ -13,7 +13,7 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
-    role = db.Column(db.String(20), nullable=False)          # 'patient' | 'doctor'
+    role = db.Column(db.String(20), nullable=False)
     full_name = db.Column(db.String(120), nullable=False)
     phone = db.Column(db.String(30))
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
@@ -105,7 +105,7 @@ class CareRelationship(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
     doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False, index=True)
-    status = db.Column(db.String(20), nullable=False, default="pending")  # pending|accepted|rejected|removed
+    status = db.Column(db.String(20), nullable=False, default="pending")
     message = db.Column(db.String(500))
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
     responded_at = db.Column(db.DateTime(timezone=True))
@@ -132,7 +132,7 @@ class WearableDevice(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
-    provider = db.Column(db.String(30), nullable=False, default="simulator")  # simulator | apple_health | fitbit ...
+    provider = db.Column(db.String(30), nullable=False, default="simulator")
     device_name = db.Column(db.String(80))
     device_key = db.Column(db.String(80), unique=True, nullable=False, index=True)
     last_sync = db.Column(db.DateTime(timezone=True))
@@ -149,8 +149,8 @@ class HealthMeasurement(db.Model):
     unit = db.Column(db.String(20), nullable=False)
     recorded_at = db.Column(db.DateTime(timezone=True), nullable=False)
     source = db.Column(db.String(30))
-    context = db.Column(db.String(20))   # fasting | before_meal | after_meal | bedtime (sugar only)
-    visit_id = db.Column(db.Integer)   # set when the reading came from a visit
+    context = db.Column(db.String(20))
+    visit_id = db.Column(db.Integer)
 
     __table_args__ = (
         db.Index("ix_hm_patient_metric_time", "patient_id", "metric_type", "recorded_at"),
@@ -162,9 +162,9 @@ class MedicalDocument(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
     uploaded_by = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
-    doc_type = db.Column(db.String(20), nullable=False)   # xray | scan | lab_report | prescription | other
+    doc_type = db.Column(db.String(20), nullable=False)
     title = db.Column(db.String(150), nullable=False)
-    document_date = db.Column(db.Date)                    # when the test/report was done
+    document_date = db.Column(db.Date)
     original_name = db.Column(db.String(255), nullable=False)
     storage_key = db.Column(db.String(100), nullable=False)
     mime_type = db.Column(db.String(50), nullable=False)
@@ -193,7 +193,7 @@ class Episode(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
     title = db.Column(db.String(150), nullable=False)
-    status = db.Column(db.String(10), nullable=False, default="active")   # active | resolved
+    status = db.Column(db.String(10), nullable=False, default="active")
     started_on = db.Column(db.Date, default=lambda: utcnow().date())
     resolved_at = db.Column(db.DateTime(timezone=True))
     resolved_by = db.Column(db.Integer, db.ForeignKey("doctors.id"))
@@ -262,11 +262,11 @@ class PatientEntry(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
     episode_id = db.Column(db.Integer, db.ForeignKey("episodes.id"), index=True)
-    entry_type = db.Column(db.String(15), nullable=False)   # symptom | medication | allergy | condition
+    entry_type = db.Column(db.String(15), nullable=False)
     title = db.Column(db.String(150), nullable=False)
     details = db.Column(db.Text)
     start_date = db.Column(db.Date)
-    safety_visible = db.Column(db.Boolean, nullable=False, default=True)  # allergies/meds shown to doctors
+    safety_visible = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
 
 
@@ -312,7 +312,7 @@ class AccessLog(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
     doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False)
-    area = db.Column(db.String(15), nullable=False)   # live | sugar | record | documents | emergency
+    area = db.Column(db.String(15), nullable=False)
     emergency = db.Column(db.Boolean, nullable=False, default=False)
     reason = db.Column(db.String(300))
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, index=True)
@@ -327,7 +327,7 @@ class HistoryRequest(db.Model):
     patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
     doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False, index=True)
     message = db.Column(db.String(300), nullable=False)
-    status = db.Column(db.String(10), nullable=False, default="pending")   # pending | approved | declined
+    status = db.Column(db.String(10), nullable=False, default="pending")
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
     responded_at = db.Column(db.DateTime(timezone=True))
 
@@ -340,11 +340,11 @@ class HistoryGrant(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
     doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False, index=True)
-    request_id = db.Column(db.Integer)                       # empty when the patient shared on their own
+    request_id = db.Column(db.Integer)
     episode_ids = db.Column(db.JSON, nullable=False, default=list)
     document_ids = db.Column(db.JSON, nullable=False, default=list)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
-    expires_at = db.Column(db.DateTime(timezone=True))       # empty = until revoked
+    expires_at = db.Column(db.DateTime(timezone=True))
     revoked_at = db.Column(db.DateTime(timezone=True))
 
     doctor = db.relationship("Doctor")
@@ -355,7 +355,7 @@ class DoctorSchedule(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False, index=True)
-    weekday = db.Column(db.Integer, nullable=False)          # 0 = Monday ... 6 = Sunday
+    weekday = db.Column(db.Integer, nullable=False)
     enabled = db.Column(db.Boolean, nullable=False, default=True)
     start_time = db.Column(db.Time, nullable=False)
     end_time = db.Column(db.Time, nullable=False)
@@ -380,12 +380,11 @@ class Appointment(db.Model):
     doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False, index=True)
     start_at = db.Column(db.DateTime(timezone=True), nullable=False)
     status = db.Column(db.String(12), nullable=False, default="pending")
-    # pending | proposed | approved | declined | cancelled | completed
     reason = db.Column(db.String(300))
     doctor_note = db.Column(db.String(300))
     cancel_reason = db.Column(db.String(300))
-    cancelled_by = db.Column(db.String(10))                  # patient | doctor
-    original_start_at = db.Column(db.DateTime(timezone=True))  # set when the doctor proposes another time
+    cancelled_by = db.Column(db.String(10))
+    original_start_at = db.Column(db.DateTime(timezone=True))
     episode_id = db.Column(db.Integer, db.ForeignKey("episodes.id"))
     booked_by_role = db.Column(db.String(10), nullable=False, default="patient")
     late_cancel = db.Column(db.Boolean, nullable=False, default=False)
@@ -419,7 +418,7 @@ class Hospital(db.Model):
     city = db.Column(db.String(80))
     state = db.Column(db.String(40))
     phone = db.Column(db.String(30))
-    is_clinic = db.Column(db.Boolean, nullable=False, default=False)      # a doctor's own clinic
+    is_clinic = db.Column(db.Boolean, nullable=False, default=False)
     timezone = db.Column(db.String(40), nullable=False, default="America/New_York", server_default="America/New_York")
     patient_visible = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
     owner_doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"))
@@ -433,7 +432,7 @@ class HospitalMember(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     hospital_id = db.Column(db.Integer, db.ForeignKey("hospitals.id"), nullable=False, index=True)
     doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False, index=True)
-    status = db.Column(db.String(10), nullable=False, default="pending")   # pending | approved | removed
+    status = db.Column(db.String(10), nullable=False, default="pending")
     requested_at = db.Column(db.DateTime(timezone=True), default=utcnow)
     responded_at = db.Column(db.DateTime(timezone=True))
     listed = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
@@ -462,7 +461,7 @@ class DoctorBlock(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False, index=True)
     hospital_id = db.Column(db.Integer, db.ForeignKey("hospitals.id"))
-    weekday = db.Column(db.Integer, nullable=False)          # 0 = Monday ... 6 = Sunday
+    weekday = db.Column(db.Integer, nullable=False)
     start_time = db.Column(db.Time, nullable=False)
     end_time = db.Column(db.Time, nullable=False)
 
@@ -500,9 +499,9 @@ class WaitingEntry(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     hospital_id = db.Column(db.Integer, db.ForeignKey("hospitals.id"), nullable=False, index=True)
     patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
-    doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"))      # empty = any doctor
+    doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"))
     note = db.Column(db.String(200))
-    status = db.Column(db.String(10), nullable=False, default="waiting")   # waiting | booked | left | removed
+    status = db.Column(db.String(10), nullable=False, default="waiting")
     created_by = db.Column(db.Integer, db.ForeignKey("staff.id"))
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, index=True)
     closed_at = db.Column(db.DateTime(timezone=True))
@@ -519,7 +518,7 @@ class Referral(db.Model):
     patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
     doctor_id = db.Column(db.Integer, db.ForeignKey("doctors.id"), nullable=False)
     staff_id = db.Column(db.Integer, db.ForeignKey("staff.id"))
-    status = db.Column(db.String(10), nullable=False, default="open")      # open | done
+    status = db.Column(db.String(10), nullable=False, default="open")
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
 
     doctor = db.relationship("Doctor")
@@ -531,11 +530,11 @@ class Notification(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
-    kind = db.Column(db.String(15), nullable=False)       # appointment | reminder | request | access | share
+    kind = db.Column(db.String(15), nullable=False)
     title = db.Column(db.String(150), nullable=False)
     body = db.Column(db.String(400))
     link = db.Column(db.String(200))
-    ref = db.Column(db.String(80))                        # stops the same reminder being created twice
+    ref = db.Column(db.String(80))
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, index=True)
     read_at = db.Column(db.DateTime(timezone=True))
     __table_args__ = (db.UniqueConstraint("user_id", "ref"),)
@@ -556,7 +555,7 @@ class AiMessage(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
     patient_id = db.Column(db.Integer, db.ForeignKey("patients.id"), nullable=False, index=True)
-    role = db.Column(db.String(10), nullable=False)        # user | assistant
+    role = db.Column(db.String(10), nullable=False)
     content = db.Column(db.Text, nullable=False)
-    mode = db.Column(db.String(8))                         # live | demo | safety
+    mode = db.Column(db.String(8))
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow)

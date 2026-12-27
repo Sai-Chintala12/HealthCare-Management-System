@@ -11,7 +11,6 @@ privacy_bp = Blueprint("privacy", __name__)
 SWITCHES = {"live": "perm_live", "sugar": "perm_sugar", "safety": "perm_safety"}
 
 
-# ---------- Patient ----------
 
 @privacy_bp.get("/privacy/doctors")
 @role_required("patient")
@@ -75,7 +74,6 @@ def alerts():
                      "created_at": r.created_at.isoformat()} for r in rows])
 
 
-# ---------- Doctor ----------
 
 @privacy_bp.get("/doctor/patients/<int:pid>/access")
 @role_required("doctor")

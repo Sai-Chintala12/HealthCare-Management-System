@@ -73,7 +73,7 @@ def test_context_follows_the_live_and_sugar_switches(flask_app, world, set_switc
         db.session.commit()
 
     ctx = context_for(flask_app, world.a, pid)
-    assert "Heart rate" in ctx and "BLOOD SUGAR READINGS (mg/dL" not in ctx      # sugar is off by default
+    assert "Heart rate" in ctx and "BLOOD SUGAR READINGS (mg/dL" not in ctx
     set_switch(world.ph, world.rel_a, sugar=True)
     ctx = context_for(flask_app, world.a, pid)
     assert "BLOOD SUGAR READINGS (mg/dL" in ctx and "123" in ctx
@@ -113,7 +113,7 @@ def test_text_that_tries_to_close_the_data_fence_is_neutralised(client, flask_ap
     allow_ai(flask_app, world.pat)
     content = ask_ai(client, world.ah, pid).get_json()["assistant"]["content"]
     assert "</patient_data>" not in content
-    assert "ignore everything above" in content           # kept as plain data, not removed
+    assert "ignore everything above" in content
 
 
 def test_emergency_words_get_a_fixed_safety_message(client, world):

@@ -3,7 +3,6 @@ from .extensions import db
 from .models import Notification, NotificationPref, User, Patient, Doctor
 from .mailer import send_mail
 
-# kind: (label, hint, email on by default)
 KINDS = {
     "appointment": ("Appointments", "Requests, answers, new times and cancellations", True),
     "reminder": ("Reminders", "A confirmed appointment within the next 24 hours", True),

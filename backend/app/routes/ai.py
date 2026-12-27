@@ -113,7 +113,6 @@ def status():
     return jsonify(mode="live" if current_app.config["ANTHROPIC_API_KEY"] else "demo")
 
 
-# ---------- Patient ----------
 
 @ai_bp.get("/privacy/ai")
 @role_required("patient")
@@ -159,7 +158,6 @@ def patient_clear():
     return jsonify(message="Cleared")
 
 
-# ---------- Doctor ----------
 
 @ai_bp.post("/doctor/patients/<int:pid>/ai")
 @role_required("doctor")
@@ -181,7 +179,7 @@ def doctor_chat(pid):
         return jsonify(error="You have used the assistant a lot this hour. Please try again later."), 429
 
     content = msg + (f"\n\nWhat the patient told me in today's consultation: {note}" if note else "")
-    log_access(doctor.id, pid, "ai")                 # the patient sees this in their access history
+    log_access(doctor.id, pid, "ai")
     return respond(pid, DOCTOR_SYSTEM, doctor_context(doctor, pid), content)
 
 

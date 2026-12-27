@@ -11,7 +11,6 @@ export const dayLabel = (iso) =>
 
 const sameHospital = (a, b) => (a ?? null) === (b ?? null)
 
-/** Pick a date, then one of the open slots. Give it a `key` that changes with the doctor or location. */
 export default function SlotPicker({ fetchSlots, value, onChange, onInfo }) {
   const [date, setDate] = useState('')
   const [info, setInfo] = useState(null)
@@ -31,7 +30,6 @@ export default function SlotPicker({ fetchSlots, value, onChange, onInfo }) {
       })
       .finally(() => alive && setLoading(false))
     return () => { alive = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, fetchSlots])
 
   const changeDate = (e) => { setDate(e.target.value); onChange(null) }

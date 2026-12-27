@@ -5,7 +5,6 @@ import { authAPI, getErrorMessage } from '../api'
 import AuthShell from '../components/AuthShell'
 import PasswordInput from '../components/PasswordInput'
 import { Button, Field } from '../components/ui'
-import { useToast } from '../components/Toast'
 
 export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' })
@@ -14,7 +13,6 @@ export default function Login() {
   const [info, setInfo] = useState('')
   const [loading, setLoading] = useState(false)
   const { login } = useAuth()
-const toast = useToast()
   const navigate = useNavigate()
   const state = useLocation().state || {}
 

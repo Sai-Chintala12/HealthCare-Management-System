@@ -13,7 +13,7 @@ export default function CareInvitations({ onChanged }) {
       const [a, b] = await Promise.all([careAPI.invitations(), careAPI.referrals()])
       setInvites(a.data)
       setRefs(b.data)
-    } catch { /* the page already shows connection errors */ }
+    } catch {}
   }, [])
 
   useEffect(() => { load() }, [load])

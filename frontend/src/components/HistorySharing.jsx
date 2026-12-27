@@ -80,7 +80,7 @@ export default function HistorySharing() {
   const [grants, setGrants] = useState(null)
   const [items, setItems] = useState({ episodes: [], documents: [] })
   const [doctors, setDoctors] = useState([])
-  const [picking, setPicking] = useState(null)      // { req } to answer a request, { proactive: true } to share now
+  const [picking, setPicking] = useState(null)
   const [busy, setBusy] = useState(false)
   const [declining, setDeclining] = useState(null)
   const [revoking, setRevoking] = useState(null)

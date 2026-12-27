@@ -4,7 +4,6 @@ import { ToastProvider } from './components/Toast'
 import AppLayout from './components/AppLayout'
 import Login from './pages/Login'
 import Register from './pages/Register'
-import Placeholder from './pages/Placeholder'
 import PatientDoctors from './pages/patient/Doctors'
 import PatientHealth from './pages/patient/Health'
 import PatientWearables from './pages/patient/Wearables'
@@ -41,8 +40,6 @@ function Home() {
   const { user } = useAuth()
   return <Navigate to={user ? `/${user.role}` : '/login'} replace />
 }
-
-const todo = (title) => <Placeholder title={title} />
 
 export default function App() {
   return (
@@ -91,7 +88,7 @@ export default function App() {
             </Route>
 
             <Route path="/admin" element={<RequireRole role="admin" />}>
-              <Route index element={todo('Platform admin')} />
+              <Route index element={<Navigate to="/" replace />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

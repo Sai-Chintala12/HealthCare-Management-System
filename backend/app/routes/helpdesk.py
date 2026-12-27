@@ -13,12 +13,11 @@ from ..notify import notify, patient_uid, doctor_uid
 
 helpdesk_bp = Blueprint("helpdesk", __name__)
 
-LOOKUP_LIMIT = 30                      # lookups per staff member per hour
+LOOKUP_LIMIT = 30
 SEEN_WINDOW = timedelta(hours=24)
 MAX_WAITING = 100
 
 
-# ---------- helpers ----------
 
 def staff_ctx():
     s = Staff.query.filter_by(user_id=int(get_jwt_identity())).first()
@@ -75,7 +74,6 @@ def int_or_none(raw):
         return None
 
 
-# ---------- Hospital and doctors ----------
 
 @helpdesk_bp.get("/helpdesk/me")
 @role_required("helpdesk")
@@ -184,7 +182,7 @@ def where(mid):
         return jsonify(error="Not found"), 404
     d, now = m.doctor, utcnow()
 
-    found = None            # (hospital id, end of session, zone)
+    found = None
     for hid in set(approved_hospital_ids(d.id)) | {None}:
         z = zone(hid)
         day = now.astimezone(z).date()
@@ -220,7 +218,6 @@ def where(mid):
     return jsonify(result)
 
 
-# ---------- Patients (contact details only, never medical data) ----------
 
 @helpdesk_bp.post("/helpdesk/patients/lookup")
 @role_required("helpdesk")
@@ -271,7 +268,6 @@ def patients():
     return jsonify(out)
 
 
-# ---------- Booking ----------
 
 @helpdesk_bp.get("/helpdesk/doctors/<int:mid>/slots")
 @role_required("helpdesk")
@@ -328,7 +324,7 @@ def book():
     db.session.add(Appointment(
         patient_id=pid, doctor_id=m.doctor_id, hospital_id=s.hospital_id, start_at=when, status="approved",
         reason=clip(d.get("reason"), 300) or None, booked_by_role="helpdesk",
-        booked_by_name=s.user.full_name, urgent=urgent, acknowledged_at=utcnow()))   # agreed by phone
+        booked_by_name=s.user.full_name, urgent=urgent, acknowledged_at=utcnow()))
 
     invited = False
     rel = CareRelationship.query.filter_by(patient_id=pid, doctor_id=m.doctor_id).first()
@@ -435,7 +431,7 @@ def move(aid):
     if clash:
         return jsonify(error="The patient already has an appointment at that time"), 409
     a.original_start_at, a.start_at, a.status = a.start_at, when, "approved"
-    a.acknowledged_at, a.reschedule_requested_at, a.reschedule_note = utcnow(), None, None   # agreed by phone
+    a.acknowledged_at, a.reschedule_requested_at, a.reschedule_note = utcnow(), None, None
     tell(a, "patient", "Your appointment was moved by the hospital")
     tell(a, "doctor", "An appointment was moved by the help desk")
     log(s, "move", doctor_id=a.doctor_id, patient_id=a.patient_id)
@@ -443,7 +439,6 @@ def move(aid):
     return bad or jsonify(message="Appointment moved")
 
 
-# ---------- Referrals ----------
 
 @helpdesk_bp.post("/helpdesk/referrals")
 @role_required("helpdesk")
@@ -468,7 +463,6 @@ def refer():
     return jsonify(message="Suggestion sent to the patient"), 201
 
 
-# ---------- Waiting list ----------
 
 @helpdesk_bp.get("/helpdesk/waiting")
 @role_required("helpdesk")
@@ -530,7 +524,7 @@ def close_waiting(wid):
     db.session.commit()
 
     nxt = None
-    if outcome in ("left", "removed"):   # who is next for the same doctor (or anyone, if no doctor was chosen)
+    if outcome in ("left", "removed"):
         q = WaitingEntry.query.filter_by(hospital_id=s.hospital_id, status="waiting")
         if w.doctor_id:
             q = q.filter(WaitingEntry.doctor_id.in_((w.doctor_id, None)))
@@ -539,7 +533,6 @@ def close_waiting(wid):
     return jsonify(message="Updated", next=nxt)
 
 
-# ---------- Patient side: invitations and suggested doctors ----------
 
 @helpdesk_bp.get("/care/invitations")
 @role_required("patient")
@@ -559,7 +552,7 @@ def respond_invitation(rid):
     if not r or r.patient_id != current_patient().id or r.status != "invited":
         return jsonify(error="Invitation not found"), 404
     if action == "accept":
-        r.status, r.created_at, r.responded_at = "pending", utcnow(), None   # the doctor now accepts as usual
+        r.status, r.created_at, r.responded_at = "pending", utcnow(), None
     elif action == "decline":
         r.status, r.responded_at = "rejected", utcnow()
     else:

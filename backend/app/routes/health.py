@@ -9,7 +9,7 @@ from ..security import role_required, current_patient, current_doctor, doctor_ca
 from ..access import allowed, log_access
 
 health_bp = Blueprint("health", __name__)
-VALID_DAYS = {0, 1, 7, 30, 90}   # 0 = live (last 60 raw readings), 1 = hourly, others = daily
+VALID_DAYS = {0, 1, 7, 30, 90}
 
 
 def latest_for(patient_id, include_sugar=True):
@@ -89,7 +89,6 @@ def _query_args():
     return (metric, days) if metric in METRICS and days in VALID_DAYS else None
 
 
-# ---------- Patient: own data ----------
 
 @health_bp.get("/health/latest")
 @role_required("patient")
@@ -106,7 +105,6 @@ def my_series():
     return jsonify(series_for(current_patient().id, *args))
 
 
-# ---------- Doctor: accepted patients, and only if the patient allows live data ----------
 
 def live_gate(pid):
     doctor = current_doctor()

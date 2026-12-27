@@ -3,7 +3,7 @@ from sqlalchemy import or_
 from .extensions import db
 from .models import CareRelationship, EmergencyAccess, AccessLog, HistoryGrant, utcnow
 
-LOG_WINDOW = timedelta(minutes=30)   # one log entry per viewing session
+LOG_WINDOW = timedelta(minutes=30)
 
 
 def emergency_until(did, pid):

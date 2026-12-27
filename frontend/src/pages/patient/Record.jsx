@@ -49,7 +49,7 @@ export default function Record() {
       toast.success('Added to your record')
       setForm(blank())
       load()
-    } catch (err) {
+    } catch {
       toast.error(getErrorMessage(err))
     } finally {
       setSaving(false)
@@ -63,7 +63,7 @@ export default function Record() {
       toast.success('Episode created')
       setEpisodeName('')
       load()
-    } catch (err) {
+    } catch {
       toast.error(getErrorMessage(err))
     }
   }
@@ -75,7 +75,7 @@ export default function Record() {
       toast.success('Entry deleted')
       setDeleting(null)
       load()
-    } catch (err) {
+    } catch {
       toast.error(getErrorMessage(err))
     } finally {
       setBusy(false)
@@ -92,7 +92,7 @@ export default function Record() {
       a.download = `medical-record-${today()}.pdf`
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 10000)
-    } catch (err) {
+    } catch {
       toast.error('Could not create the PDF')
     } finally {
       setPdfBusy(false)

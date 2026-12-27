@@ -15,7 +15,6 @@ export default function HealthDashboard({ fetchLatest, fetchSeries, emptyText })
   const [points, setPoints] = useState([])
   const [chartLoading, setChartLoading] = useState(true)
 
-  // Latest values: refresh every 5 seconds
   useEffect(() => {
     let alive = true
     const load = async () => {
@@ -33,7 +32,6 @@ export default function HealthDashboard({ fetchLatest, fetchSeries, emptyText })
 
   const card = CARDS.find((c) => c.key === selected)
 
-  // Chart: live view refreshes every 5 s, other ranges every minute
   useEffect(() => {
     let alive = true
     setChartLoading(true)
@@ -50,7 +48,7 @@ export default function HealthDashboard({ fetchLatest, fetchSeries, emptyText })
           merged.set(p.t, row)
         }))
         setPoints([...merged.values()].sort((a, b) => new Date(a.t) - new Date(b.t)))
-      } catch { /* the cards already show connection errors */ }
+      } catch {}
       finally { if (alive) setChartLoading(false) }
     }
     load()

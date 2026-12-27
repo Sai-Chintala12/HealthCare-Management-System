@@ -39,7 +39,6 @@ def patient_card(p):
     }
 
 
-# ---------- Patient side ----------
 
 @care_bp.get("/doctors/search")
 @role_required("patient")
@@ -92,7 +91,6 @@ def send_request():
         ), 409
 
     if rel:
-        # Allow a patient to send the request again.
         rel.status = "pending"
         rel.message = message
         rel.created_at = utcnow()
@@ -105,7 +103,6 @@ def send_request():
         )
         db.session.add(rel)
 
-    # Notify the doctor for both new and renewed requests.
     notify(
         doctor.user_id,
         "request",
@@ -140,7 +137,6 @@ def my_doctors():
     } for r in rels])
 
 
-# ---------- Doctor side ----------
 
 @care_bp.get("/doctor/requests")
 @role_required("doctor")
@@ -166,7 +162,7 @@ def respond_to_request(rel_id):
 
     rel.status = "accepted" if action == "accept" else "rejected"
     rel.responded_at = utcnow()
-    if action == "accept":   # a fresh connection starts from the default switches
+    if action == "accept":
         rel.perm_live, rel.perm_sugar, rel.perm_safety = True, False, True
     notify(rel.patient.user_id, "request", f"Your request was {rel.status}",
            f"Dr. {rel.doctor.user.full_name} {rel.status} your request.", "/patient/doctors")    
@@ -184,7 +180,6 @@ def doctor_patients():
     } for r in rels])
 
 
-# ---------- Either side ----------
 
 @care_bp.delete("/care-relationships/<int:rel_id>")
 @jwt_required()

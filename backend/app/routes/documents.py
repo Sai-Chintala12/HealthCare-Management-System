@@ -127,7 +127,6 @@ def send_doc(d):
     return resp
 
 
-# ---------- Patient ----------
 
 def my_doc(doc_id):
     d = db.session.get(MedicalDocument, doc_id)
@@ -186,7 +185,6 @@ def patient_file(doc_id):
     return send_doc(d) if d else (jsonify(error="Document not found"), 404)
 
 
-# ---------- Doctor (accepted patients; only documents they uploaded or were shared) ----------
 
 def doctor_doc(pid, doc_id):
     doctor = current_doctor()
@@ -241,7 +239,6 @@ def add_note(pid, doc_id):
     return jsonify(message="Note added"), 201
 
 
-# ---------- Delete: only the person who uploaded it ----------
 
 @documents_bp.delete("/documents/<int:doc_id>")
 @jwt_required()

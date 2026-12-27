@@ -88,7 +88,7 @@ def doctor_dashboard():
     connected = {r.patient_id for r in CareRelationship.query.filter_by(doctor_id=d.id, status="accepted")
                  if doctor_can_access(d.id, r.patient_id)}
 
-    latest = {}                      # this doctor's most recent visit in each active problem
+    latest = {}
     rows = (Visit.query.join(Episode, Visit.episode_id == Episode.id)
             .filter(Visit.doctor_id == d.id, Episode.status == "active",
                     Visit.patient_id.in_(connected or {0}))

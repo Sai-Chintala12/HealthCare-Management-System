@@ -21,7 +21,7 @@ def list_notifications():
         create_reminders()
         try:
             db.session.commit()
-        except IntegrityError:          # another request made the same reminder at the same moment
+        except IntegrityError:
             db.session.rollback()
             discard_pending()
     rows = (Notification.query.filter_by(user_id=me())

@@ -65,7 +65,6 @@ def make_grant(pid, did, data, request_id=None):
     return g, None
 
 
-# ---------- Patient ----------
 
 @history_bp.get("/history/requests")
 @role_required("patient")
@@ -179,7 +178,6 @@ def revoke(grant_id):
     return jsonify(message="Access revoked")
 
 
-# ---------- Doctor ----------
 
 def doc_guard(pid):
     doctor = current_doctor()

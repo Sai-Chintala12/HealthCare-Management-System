@@ -38,7 +38,7 @@ export default function Register() {
     if (problems.length) return setError(problems[0] + '.')
     if (form.password !== form.confirmPassword) return setError('Passwords do not match.')
 
-    const { confirmPassword, ...payload } = form
+    const { confirmPassword: _confirmPassword, ...payload } = form
     setLoading(true)
     try {
       await register(payload)

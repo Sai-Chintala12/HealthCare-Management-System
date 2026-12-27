@@ -44,7 +44,6 @@ def clean(value):
     return value or None
 
 
-# ---------- tokens and mail ----------
 
 def serializer(salt):
     return URLSafeTimedSerializer(current_app.config["JWT_SECRET_KEY"], salt=salt)
@@ -87,7 +86,6 @@ def read_token(salt, token, max_age):
         return None, None
 
 
-# ---------- registration and login ----------
 
 @auth_bp.post("/register")
 @limiter.limit("10 per hour")
@@ -154,11 +152,11 @@ def login():
                             "If you tried several times, wait 15 minutes."), 401
 
     if user and user.locked_until and user.locked_until > utcnow():
-        user.check_password(d.get("password") or "")      # same work as a normal attempt
+        user.check_password(d.get("password") or "")
         return generic
 
     if not user:
-        check_password_hash(DUMMY_HASH, d.get("password") or "")   # same timing for unknown emails
+        check_password_hash(DUMMY_HASH, d.get("password") or "")
         return generic
     if not user.check_password(d.get("password") or ""):
         user.failed_logins = (user.failed_logins or 0) + 1
@@ -171,7 +169,7 @@ def login():
         return jsonify(error="Please confirm your email first. Check your inbox for the link.",
                        code="unverified"), 403
 
-    cancelled = user.deletion_requested_at is not None      # signing in cancels a pending deletion
+    cancelled = user.deletion_requested_at is not None
     user.failed_logins, user.locked_until, user.deletion_requested_at = 0, None, None
     db.session.commit()
     token = create_access_token(identity=str(user.id), additional_claims={"role": user.role})
@@ -187,7 +185,6 @@ def me():
     return jsonify(user.to_dict())
 
 
-# ---------- email verification, reset, change ----------
 
 @auth_bp.post("/verify-email")
 def verify_email():
@@ -235,7 +232,7 @@ def reset():
     user.set_password(password)
     user.password_changed_at = utcnow()
     user.failed_logins, user.locked_until = 0, None
-    if not user.email_verified_at:        # they proved they own the mailbox
+    if not user.email_verified_at:
         user.email_verified_at = utcnow()
     db.session.commit()
     return jsonify(message="Password updated. You can sign in now.")
@@ -255,7 +252,7 @@ def change_password():
     if problems:
         return jsonify(error="Password: " + "; ".join(problems)), 400
     user.set_password(new)
-    user.password_changed_at = utcnow()      # signs out every other session
+    user.password_changed_at = utcnow()
     db.session.commit()
     token = create_access_token(identity=str(user.id), additional_claims={"role": user.role})
     return jsonify(message="Password changed. Other devices were signed out.", token=token)

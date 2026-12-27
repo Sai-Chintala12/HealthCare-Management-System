@@ -29,7 +29,7 @@ def test_lookup_shows_contact_details_only_and_is_visible_to_the_patient(client,
     assert lookup(client, desk, "nobody@test.com").status_code == 404
     r = lookup(client, desk)
     assert r.status_code == 200
-    assert set(r.get_json()) == {"patient_id", "name", "phone", "email"}      # never any medical data
+    assert set(r.get_json()) == {"patient_id", "name", "phone", "email"}
     log = client.get("/api/privacy/log", headers=desk.ph).get_json()
     assert any("Help desk" in item["actor"] for item in log)
 
@@ -46,7 +46,7 @@ def test_phone_booking_invites_an_unconnected_patient(client, desk, slot):
 
     appt = client.get("/api/appointments", headers=desk.ph).get_json()[0]
     assert appt["booked_by_role"] == "helpdesk" and appt["acknowledged"] is True
-    assert client.get(f"/api/doctor/patients/{desk.pat.id}", headers=desk.dh).status_code == 404   # no access yet
+    assert client.get(f"/api/doctor/patients/{desk.pat.id}", headers=desk.dh).status_code == 404
 
     invite = client.get("/api/care/invitations", headers=desk.ph).get_json()[0]
     assert client.post(f"/api/care/invitations/{invite['id']}/respond", json={"action": "accept"},
@@ -72,7 +72,6 @@ def test_only_the_admin_can_approve_doctors(client, desk, make_user, make_member
     assert client.post(url, json={"action": "approve"}, headers=desk.sh).status_code == 200
 
 
-# ---------- account deletion ----------
 
 def test_deleting_a_patient_erases_data_but_keeps_the_doctors_notes(client, flask_app, world, add_visit):
     import time
@@ -92,7 +91,7 @@ def test_deleting_a_patient_erases_data_but_keeps_the_doctors_notes(client, flas
     assert client.post(url, json={"password": "wrong", "confirm": "DELETE"}, headers=world.ph).status_code == 400
     assert client.post(url, json={"password": PASSWORD, "confirm": "no"}, headers=world.ph).status_code == 400
     assert client.post(url, json={"password": PASSWORD, "confirm": "DELETE"}, headers=world.ph).status_code == 200
-    assert client.get("/api/auth/me", headers=world.ph).status_code == 401          # signed out everywhere
+    assert client.get("/api/auth/me", headers=world.ph).status_code == 401
 
     back = client.post("/api/auth/login", json={"email": world.pat.email, "password": PASSWORD})
     assert back.status_code == 200 and back.get_json()["deletion_cancelled"] is True
@@ -106,7 +105,7 @@ def test_deleting_a_patient_erases_data_but_keeps_the_doctors_notes(client, flas
         assert db.session.get(User, world.pat.user_id).email.endswith("@deleted.invalid")
 
     assert client.post("/api/auth/login", json={"email": world.pat.email, "password": PASSWORD}).status_code == 401
-    rec = client.get(f"/api/doctor/patients/{pid}/record", headers=world.ah)       # the author can still read it
+    rec = client.get(f"/api/doctor/patients/{pid}/record", headers=world.ah)
     assert rec.status_code == 200 and "KEEP-THIS-NOTE" in rec.get_data(as_text=True)
     assert rec.get_json()["patient_name"] == "Deleted patient"
 
@@ -119,11 +118,11 @@ def test_a_pending_deletion_hides_the_patient_from_doctors_until_cancelled(clien
 
     url = "/api/profile/delete-request"
     assert client.post(url, json={"password": PASSWORD, "confirm": "DELETE"}, headers=world.ph).status_code == 200
-    assert client.get(record, headers=world.ah).status_code == 404               # hidden during the wait
+    assert client.get(record, headers=world.ah).status_code == 404
 
     back = client.post("/api/auth/login", json={"email": world.pat.email, "password": PASSWORD})
     assert back.status_code == 200 and back.get_json()["deletion_cancelled"] is True
-    assert client.get(record, headers=world.ah).status_code == 200               # signing in restores it
+    assert client.get(record, headers=world.ah).status_code == 200
 
 
 def test_deleting_a_doctor_keeps_their_visits_marked_as_former(client, flask_app, world, add_visit):

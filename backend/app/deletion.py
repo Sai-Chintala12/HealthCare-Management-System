@@ -43,7 +43,7 @@ def scrub_user(user, name=None):
     NotificationPref.query.filter_by(user_id=user.id).delete()
     user.email = f"deleted-{user.id}@deleted.invalid"
     user.phone = None
-    user.password_hash = generate_password_hash(secrets.token_hex(32))   # nobody can sign in
+    user.password_hash = generate_password_hash(secrets.token_hex(32))
     user.email_verified_at = None
     user.deleted_at = user.password_changed_at = utcnow()
     user.deletion_requested_at = None
@@ -63,7 +63,7 @@ def purge_patient(user):
     HealthMeasurement.query.filter_by(patient_id=pid).delete()
     WearableDevice.query.filter_by(patient_id=pid).delete()
     for d in MedicalDocument.query.filter_by(patient_id=pid).all():
-        db.session.delete(d)                      # its notes and shares go with it
+        db.session.delete(d)
     PatientEntry.query.filter_by(patient_id=pid).delete()
     HistoryRequest.query.filter_by(patient_id=pid).delete()
     HistoryGrant.query.filter_by(patient_id=pid).delete()
@@ -89,7 +89,6 @@ def purge_patient(user):
 def purge_doctor(user):
     d = user.doctor
 
-    # Tell patients before their appointments are cancelled.
     upcoming = (Appointment.query
                 .filter(Appointment.doctor_id == d.id, Appointment.status.in_(ACTIVE),
                         Appointment.start_at > utcnow()).all())
@@ -107,7 +106,7 @@ def purge_doctor(user):
     Referral.query.filter_by(doctor_id=d.id).delete()
     WaitingEntry.query.filter_by(doctor_id=d.id).update({"doctor_id": None})
     d.license_number = d.location = d.bio = d.availability = None
-    scrub_user(user)                              # the name stays, so patients' records still say who wrote them
+    scrub_user(user)
     db.session.commit()
 
 
@@ -116,7 +115,6 @@ def purge_user(user):
         purge_patient(user)
     elif user.role == "doctor":
         purge_doctor(user)
-    # any other role is never purged here
 
 
 def purge_due():

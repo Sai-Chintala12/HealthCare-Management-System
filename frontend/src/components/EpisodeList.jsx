@@ -31,7 +31,6 @@ export function EntryItem({ entry, onDelete }) {
   )
 }
 
-/** The fields of one visit, used for the current version and for old versions. */
 function VisitBody({ v }) {
   return (
     <dl className="space-y-2 text-sm">

@@ -16,7 +16,7 @@ def num(raw, lo, hi):
     if raw in (None, ""):
         return None
     x = float(raw)
-    if not lo <= x <= hi:        # also rejects NaN
+    if not lo <= x <= hi:
         raise ValueError
     return x
 
@@ -78,7 +78,7 @@ def request_delete():
         return jsonify(error=why), 409
 
     user.deletion_requested_at = utcnow()
-    user.password_changed_at = utcnow()          # signs out every session
+    user.password_changed_at = utcnow()
     db.session.commit()
     on = (utcnow() + GRACE).strftime("%B %d, %Y")
     send_mail(user.email, "Your account will be deleted",

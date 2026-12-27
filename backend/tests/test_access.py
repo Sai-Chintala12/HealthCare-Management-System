@@ -43,7 +43,7 @@ def test_removing_the_doctor_ends_access(client, world):
     assert client.get(url, headers=world.ah).status_code == 200
     assert client.delete(f"/api/care-relationships/{world.rel_a}", headers=world.ph).status_code == 200
     assert client.get(url, headers=world.ah).status_code == 404
-    assert client.get(url, headers=world.bh).status_code == 200      # the other doctor is unaffected
+    assert client.get(url, headers=world.bh).status_code == 200
 
 
 def test_live_data_follows_the_patient_switch(client, world, set_switch):
@@ -97,7 +97,7 @@ def test_doctors_only_see_their_own_or_shared_documents(client, world, add_doc):
     assert titles(world.ah) == ["Chest scan"] and titles(world.bh) == []
     assert client.get(f"/api/doctor/patients/{pid}/documents/{doc}/file", headers=world.bh).status_code == 404
 
-    add_doc(pid, world.b.user_id, "Skin photo")                 # uploaded by doctor B
+    add_doc(pid, world.b.user_id, "Skin photo")
     assert titles(world.bh) == ["Skin photo"]
     assert titles(world.ah) == ["Chest scan"]
 
@@ -120,11 +120,11 @@ def test_visits_can_be_edited_only_by_their_author_and_only_for_24_hours(client,
     url = f"/api/doctor/visits/{visit['id']}"
     body = {"reported_symptoms": "symptoms", "diagnosis": "SECOND-DIAGNOSIS"}
 
-    assert client.put(url, json=body, headers=world.bh).status_code == 404       # not the author
+    assert client.put(url, json=body, headers=world.bh).status_code == 404
     assert client.put(url, json=body, headers=world.ah).status_code == 200
     seen = client.get(f"/api/doctor/patients/{pid}/record", headers=world.ah).get_json()["episodes"][0]["visits"][0]
     assert seen["diagnosis"] == "SECOND-DIAGNOSIS" and seen["edited_at"]
-    assert seen["revisions"][0]["snapshot"]["diagnosis"] == "FIRST-DIAGNOSIS"    # the original is kept
+    assert seen["revisions"][0]["snapshot"]["diagnosis"] == "FIRST-DIAGNOSIS"
 
     from app.extensions import db
     from app.models import Visit, utcnow
@@ -151,7 +151,7 @@ def test_live_data_hides_sugar_until_the_patient_allows_it(client, flask_app, wo
     series = f"/api/doctor/patients/{pid}/health/series?metric=sugar_level&days=0"
 
     metrics = client.get(latest, headers=world.ah).get_json()["metrics"]
-    assert "heartbeat" in metrics and "sugar_level" not in metrics      # live is on, sugar is off
+    assert "heartbeat" in metrics and "sugar_level" not in metrics
     assert client.get(series, headers=world.ah).status_code == 403
 
     set_switch(world.ph, world.rel_a, sugar=True)

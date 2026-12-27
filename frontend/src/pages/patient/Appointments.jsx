@@ -70,7 +70,6 @@ export default function Appointments() {
     resetPicker()
   }
 
-  // When the chosen day has no free time, suggest other doctors of the same specialty at that hospital
   useEffect(() => {
     const full = info && info.hospital_id && info.slots.length > 0 && info.slots.every((s) => !s.available)
     if (!full || !form.doctor_id) { setAlternatives([]); return }

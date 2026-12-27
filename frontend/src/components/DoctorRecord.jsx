@@ -23,7 +23,7 @@ export default function DoctorRecord({ patientId }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [form, setForm] = useState(blankVisit())
-  const [editing, setEditing] = useState(null)       // visit id being edited, or null
+  const [editing, setEditing] = useState(null)
   const [saving, setSaving] = useState(false)
   const [resolving, setResolving] = useState(null)
   const [busy, setBusy] = useState(false)

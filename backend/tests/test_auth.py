@@ -8,12 +8,12 @@ NEW = "Mango-River-Stone-58"
 
 def test_password_policy():
     assert check_password(PASSWORD) == []
-    assert check_password("correct horse battery staple") == []        # a long passphrase is fine
+    assert check_password("correct horse battery staple") == []
     assert check_password("Short1!")
     assert check_password("password123")
     assert check_password("aaaaaaaaaaaa")
-    assert check_password("Maria-Garden-Blue-77", name="Maria Lopez")            # contains the name
-    assert check_password("Johnsmith-Blue-Sky-42", email="johnsmith@x.com")      # contains the email
+    assert check_password("Maria-Garden-Blue-77", name="Maria Lopez")
+    assert check_password("Johnsmith-Blue-Sky-42", email="johnsmith@x.com")
 
 
 def test_register_verify_then_login(client, mail_token):
@@ -55,7 +55,7 @@ def test_reset_link_works_once(client, make_user, outbox, mail_token):
     unknown = client.post("/api/auth/forgot", json={"email": "nobody@test.com"})
     known = client.post("/api/auth/forgot", json={"email": u.email})
     assert unknown.status_code == known.status_code == 200
-    assert unknown.get_json() == known.get_json()              # the page never reveals whether the email exists
+    assert unknown.get_json() == known.get_json()
     assert len(outbox) == 1
 
     token = mail_token()
@@ -70,7 +70,7 @@ def test_changing_the_password_signs_out_other_sessions(client, make_user, login
     u = make_user("patient", "change@test.com", "Chris Changer")
     old = login(u.email)
     assert client.get("/api/auth/me", headers=old).status_code == 200
-    time.sleep(1.2)                                            # tokens are dated to the second
+    time.sleep(1.2)
     assert client.post("/api/auth/password", headers=old,
                        json={"current_password": "wrong", "new_password": NEW}).status_code == 400
     assert client.post("/api/auth/password", headers=old,

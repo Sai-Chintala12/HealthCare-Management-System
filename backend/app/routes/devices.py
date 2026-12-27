@@ -22,7 +22,6 @@ def device_dict(d):
     }
 
 
-# ---------- Patient manages their devices ----------
 
 @devices_bp.get("/devices")
 @role_required("patient")
@@ -51,12 +50,11 @@ def disconnect(device_id):
     d = db.session.get(WearableDevice, device_id)
     if not d or d.patient_id != current_patient().id:
         return jsonify(error="Device not found"), 404
-    db.session.delete(d)  # stops new readings; existing health data is kept
+    db.session.delete(d)
     db.session.commit()
     return jsonify(message="Device disconnected")
 
 
-# ---------- Device ingestion (simulator now, real ring later) ----------
 
 def _parse_time(value):
     if not value:
@@ -98,7 +96,6 @@ def ingest():
     return jsonify(saved=len(rows)), 201
 
 
-# ---------- Internal: lets the simulator discover devices ----------
 
 def _last(patient_id, metric):
     return (HealthMeasurement.query.filter_by(patient_id=patient_id, metric_type=metric)

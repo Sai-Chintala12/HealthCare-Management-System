@@ -45,7 +45,7 @@ def stats(pid, key, days):
     v = HealthMeasurement.value
     base = [HealthMeasurement.patient_id == pid, HealthMeasurement.metric_type == key,
             HealthMeasurement.recorded_at >= since]
-    if METRICS[key]["agg"] == "max":        # cumulative counters: use each day's total
+    if METRICS[key]["agg"] == "max":
         local = func.timezone(current_app.config["APP_TZ"], HealthMeasurement.recorded_at)
         rows = (db.session.query(func.max(v)).filter(*base)
                 .group_by(func.date_trunc("day", local)).all())
